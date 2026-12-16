@@ -29,6 +29,7 @@
     <SolidColorBrush x:Key="DangerBgBrush" Color="#FDE7E9"/>
 
     <SolidColorBrush x:Key="DropBgBrush" Color="#FAFAFA"/>
+    <SolidColorBrush x:Key="DragOverlayBrush" Color="#EBF3F3F3"/>
     <SolidColorBrush x:Key="LogBgBrush" Color="#FAFAFA"/>
     <SolidColorBrush x:Key="LogBorderBrush" Color="#DFDFDF"/>
 

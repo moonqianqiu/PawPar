@@ -78,8 +78,17 @@ public partial class MainWindow : Window
 
     private void Window_SourceInitialized(object? sender, EventArgs e)
     {
+        var hwnd = new WindowInteropHelper(this).Handle;
+
+        // Fit the default window inside the work area (DPI and taskbar aware).
+        var workArea = DwmHelper.GetWorkAreaInDips(hwnd);
+        Width = Math.Min(1220, Math.Max(MinWidth, workArea.Width - 24));
+        Height = Math.Min(760, Math.Max(MinHeight, workArea.Height - 24));
+        Left = workArea.Left + (workArea.Width - Width) / 2;
+        Top = workArea.Top + (workArea.Height - Height) / 2;
+
         DwmHelper.ApplyTheme(this, ThemeManager.IsDark);
-        var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        var source = HwndSource.FromHwnd(hwnd);
         source?.AddHook(WndProc);
     }
 
@@ -185,17 +194,49 @@ public partial class MainWindow : Window
         if (!_running && e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             e.Effects = DragDropEffects.Copy;
+            ShowDragOverlay();
         }
         else
         {
             e.Effects = DragDropEffects.None;
+            HideDragOverlay();
         }
 
         e.Handled = true;
     }
 
+    private void Window_DragLeave(object sender, DragEventArgs e)
+    {
+        HideDragOverlay();
+    }
+
+    private void ShowDragOverlay()
+    {
+        if (DragOverlay is null || DragOverlayText is null)
+        {
+            return;
+        }
+
+        DragOverlayText.Text = _mode switch
+        {
+            0 => "松开以添加文件或文件夹",
+            1 => "松开以载入 .par2 进行校验",
+            _ => "松开以载入 .par2 进行修复"
+        };
+        DragOverlay.Visibility = Visibility.Visible;
+    }
+
+    private void HideDragOverlay()
+    {
+        if (DragOverlay is not null)
+        {
+            DragOverlay.Visibility = Visibility.Collapsed;
+        }
+    }
+
     private void Window_Drop(object sender, DragEventArgs e)
     {
+        HideDragOverlay();
         if (_running)
         {
             return;
@@ -638,6 +679,7 @@ public partial class MainWindow : Window
         var percentMode = PercentModeRadio.IsChecked == true;
         PercentPanel.Visibility = percentMode ? Visibility.Visible : Visibility.Collapsed;
         RecoveryBlockPanel.Visibility = percentMode ? Visibility.Collapsed : Visibility.Visible;
+        AmountLabel.Text = percentMode ? "冗余率 (%)" : "恢复块数";
         UpdateEstimate();
     }
 
@@ -1361,6 +1403,7 @@ public partial class MainWindow : Window
     {
         SetRunning(true);
         HideAllBanners();
+        HideDragOverlay();
         VerifyCreatedButton.Visibility = Visibility.Collapsed;
         VerifyRepairNowButton.Visibility = Visibility.Collapsed;
         if (request.Operation == Par2Operation.Verify)
@@ -1372,7 +1415,7 @@ public partial class MainWindow : Window
             RepairResultView.Clear();
         }
 
-        LogExpander.IsExpanded = false;
+        SetLogVisible(false);
         LogTextBox.Clear();
         TaskProgress.IsIndeterminate = true;
         TaskProgress.Value = 0;
@@ -1499,7 +1542,7 @@ public partial class MainWindow : Window
         if (!string.IsNullOrEmpty(result.Error))
         {
             StatusText.Text = "启动失败";
-            LogExpander.IsExpanded = true;
+            SetLogVisible(true);
             ShowBanner(banner, text, BannerKind.Error, "无法启动 par2 后端：" + result.Error);
             return;
         }
@@ -1533,7 +1576,7 @@ public partial class MainWindow : Window
                 {
                     _lastPar2Path = "";
                     StatusText.Text = "创建失败";
-                    LogExpander.IsExpanded = true;
+                    SetLogVisible(true);
                     ShowBanner(banner, text, BannerKind.Error,
                         $"创建失败（退出码 {result.ExitCode}），请展开运行日志查看详情。");
                 }
@@ -1558,13 +1601,13 @@ public partial class MainWindow : Window
                 else if (result.ExitCode == 2)
                 {
                     StatusText.Text = "无法修复";
-                    LogExpander.IsExpanded = true;
+                    SetLogVisible(true);
                     ShowBanner(banner, text, BannerKind.Error, "校验完成：文件损坏或缺失，且恢复数据不足，无法修复。");
                 }
                 else
                 {
                     StatusText.Text = "校验出错";
-                    LogExpander.IsExpanded = true;
+                    SetLogVisible(true);
                     ShowBanner(banner, text, BannerKind.Error,
                         $"校验未正常完成（退出码 {result.ExitCode}），请展开运行日志查看详情。");
                 }
@@ -1582,13 +1625,13 @@ public partial class MainWindow : Window
                 else if (result.ExitCode == 2)
                 {
                     StatusText.Text = "无法修复";
-                    LogExpander.IsExpanded = true;
+                    SetLogVisible(true);
                     ShowBanner(banner, text, BannerKind.Error, "修复失败：恢复数据不足，无法修复。");
                 }
                 else
                 {
                     StatusText.Text = "修复出错";
-                    LogExpander.IsExpanded = true;
+                    SetLogVisible(true);
                     ShowBanner(banner, text, BannerKind.Error,
                         $"修复未正常完成（退出码 {result.ExitCode}），请展开运行日志查看详情。");
                 }
@@ -1601,6 +1644,22 @@ public partial class MainWindow : Window
     {
         _cts?.Cancel();
         StatusText.Text = "正在取消…";
+    }
+
+    private void LogToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        SetLogVisible(LogPanel.Visibility != Visibility.Visible);
+    }
+
+    private void SetLogVisible(bool visible)
+    {
+        if (LogPanel is null || LogToggleButton is null)
+        {
+            return;
+        }
+
+        LogPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        LogToggleButton.Content = visible ? "收起日志 ▴" : "运行日志 ▾";
     }
 
     // ---------- Banners / helpers ----------
