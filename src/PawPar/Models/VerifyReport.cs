@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using PawPar.Services;
 
 namespace PawPar.Models;
 
@@ -17,17 +18,22 @@ public sealed class VerifyFileEntry
     public VerifyFileStatus Status { get; set; } = VerifyFileStatus.Unknown;
     public long BlocksFound { get; set; }
     public long BlocksTotal { get; set; }
-    public string Detail { get; set; } = "";
+    public string DetailKey { get; set; } = "";
+    public object?[] DetailArgs { get; set; } = [];
+
+    public string Detail => DetailKey.Length == 0
+        ? ""
+        : DetailArgs.Length == 0 ? Loc.T(DetailKey) : Loc.T(DetailKey, DetailArgs);
 
     public string StatusKind => Status.ToString();
 
     public string StatusText => Status switch
     {
-        VerifyFileStatus.Ok => "完好",
-        VerifyFileStatus.Damaged => "损坏",
-        VerifyFileStatus.Missing => "缺失",
-        VerifyFileStatus.Renamed => "已重命名",
-        _ => "未知"
+        VerifyFileStatus.Ok => Loc.T("L.StatusOk"),
+        VerifyFileStatus.Damaged => Loc.T("L.StatusDamaged"),
+        VerifyFileStatus.Missing => Loc.T("L.StatusMissing"),
+        VerifyFileStatus.Renamed => Loc.T("L.StatusRenamed"),
+        _ => Loc.T("L.StatusUnknown")
     };
 
     public string Icon => Status switch

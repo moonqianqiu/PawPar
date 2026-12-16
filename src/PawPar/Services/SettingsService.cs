@@ -10,6 +10,10 @@ public sealed class AppSettings
     public int Redundancy { get; set; } = 10;
     public int BlockSizeIndex { get; set; } = 0;
     public int RecoveryFileCount { get; set; } = 0;
+    public string Language { get; set; } = "zh";
+    public bool CleanupBackups { get; set; }
+    public bool CleanupRecoveryVolumes { get; set; }
+    public bool CleanupUseRecycleBin { get; set; }
 }
 
 public static class SettingsService

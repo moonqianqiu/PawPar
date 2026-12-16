@@ -1,0 +1,227 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Sidebar -->
+    <sys:String x:Key="L.AppSubtitle">PAR2 Recovery Tool</sys:String>
+    <sys:String x:Key="L.NavTasks">Tasks</sys:String>
+    <sys:String x:Key="L.NavCreate">Create recovery set</sys:String>
+    <sys:String x:Key="L.NavVerify">Verify files</sys:String>
+    <sys:String x:Key="L.NavRepair">Repair files</sys:String>
+    <sys:String x:Key="L.NavSettings">Settings</sys:String>
+    <sys:String x:Key="L.BackendChecking">Backend: detecting…</sys:String>
+    <sys:String x:Key="L.BackendMissing">Backend: backend\par2.exe not found</sys:String>
+    <sys:String x:Key="L.BackendPrefix">Backend: </sys:String>
+
+    <!-- Create page -->
+    <sys:String x:Key="L.CreateTitle">Create recovery set</sys:String>
+    <sys:String x:Key="L.CreateSubtitle">Choose files or folders to protect, then generate PAR2 recovery files.</sys:String>
+    <sys:String x:Key="L.AddFiles">Add files</sys:String>
+    <sys:String x:Key="L.AddFolder">Add folder</sys:String>
+    <sys:String x:Key="L.Remove">Remove</sys:String>
+    <sys:String x:Key="L.Clear">Clear</sys:String>
+    <sys:String x:Key="L.ColType">Type</sys:String>
+    <sys:String x:Key="L.ColName">Name</sys:String>
+    <sys:String x:Key="L.ColSize">Size</sys:String>
+    <sys:String x:Key="L.ColLocation">Location</sys:String>
+    <sys:String x:Key="L.EmptyHint">Drag files or folders here, or use the buttons above</sys:String>
+    <sys:String x:Key="L.NoFiles">No files added yet</sys:String>
+    <sys:String x:Key="L.SummaryFormat">{0} item(s) · {1} file(s) · {2} total · largest {3}</sys:String>
+    <sys:String x:Key="L.TypeFolder">Folder</sys:String>
+    <sys:String x:Key="L.TypeFile">File</sys:String>
+    <sys:String x:Key="L.RecoveryOptions">Recovery options</sys:String>
+    <sys:String x:Key="L.AdvancedOptions">Advanced options</sys:String>
+    <sys:String x:Key="L.PercentMode">By redundancy (%)</sys:String>
+    <sys:String x:Key="L.BlockMode">By recovery blocks</sys:String>
+    <sys:String x:Key="L.BlocksUnit">recovery blocks</sys:String>
+    <sys:String x:Key="L.TipBlocksBox">Specify the number of recovery blocks to create (par2 -c)</sys:String>
+    <sys:String x:Key="L.OutputPar2">Output PAR2 file</sys:String>
+    <sys:String x:Key="L.Browse">Browse…</sys:String>
+    <sys:String x:Key="L.BlockSize">Block size</sys:String>
+    <sys:String x:Key="L.Auto">Auto</sys:String>
+    <sys:String x:Key="L.TipBlockSize">Auto: choose block size based on file sizes</sys:String>
+    <sys:String x:Key="L.Sizing">Volume size scheme</sys:String>
+    <sys:String x:Key="L.SizingVariable">Variable (default)</sys:String>
+    <sys:String x:Key="L.SizingUniform">Uniform (-u)</sys:String>
+    <sys:String x:Key="L.SizingLimited">Limited (-l)</sys:String>
+    <sys:String x:Key="L.TipSizing">Variable: par2 default; Uniform: -u; Limited: -l</sys:String>
+    <sys:String x:Key="L.RecoveryFiles">Recovery files</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">Optional; leave blank for automatic (1–31)</sys:String>
+    <sys:String x:Key="L.MemoryLimit">Memory limit (MB)</sys:String>
+    <sys:String x:Key="L.TipMemory">Leave blank for backend default (par2 -m)</sys:String>
+    <sys:String x:Key="L.Threads">Threads</sys:String>
+    <sys:String x:Key="L.TipThreads">Leave blank for automatic (par2 -t)</sys:String>
+    <sys:String x:Key="L.HashThreads">Parallel hash files</sys:String>
+    <sys:String x:Key="L.TipHashThreads">Leave blank for automatic (par2 -T)</sys:String>
+    <sys:String x:Key="L.BaseDir">Base directory (optional)</sys:String>
+    <sys:String x:Key="L.TipBaseDir">Leave blank to use the common root of source files (par2 -B)</sys:String>
+    <sys:String x:Key="L.OpenOutput">Open output folder</sys:String>
+    <sys:String x:Key="L.VerifyCreated">Verify created set</sys:String>
+    <sys:String x:Key="L.CreateStart">Create recovery set</sys:String>
+    <sys:String x:Key="L.EstimateEmpty">Add files to see source block, recovery block, and size estimates.</sys:String>
+    <sys:String x:Key="L.EstimateInvalidRedundancy">Estimate: enter a redundancy between 1 and 100.</sys:String>
+    <sys:String x:Key="L.EstimateInvalidBlocks">Estimate: enter a recovery block count between 1 and 65535.</sys:String>
+    <sys:String x:Key="L.VolumeLimited">limited size (-l)</sys:String>
+    <sys:String x:Key="L.VolumeCount">{0} recovery file(s) (~{1} each)</sys:String>
+    <sys:String x:Key="L.VolumeAuto">volumes auto</sys:String>
+    <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks · ~{3} recovery data · {4}</sys:String>
+
+    <!-- Verify / repair pages -->
+    <sys:String x:Key="L.VerifyTitle">Verify files</sys:String>
+    <sys:String x:Key="L.VerifySubtitle">Check source files against an existing .par2 recovery set.</sys:String>
+    <sys:String x:Key="L.Par2File">PAR2 file</sys:String>
+    <sys:String x:Key="L.VerifyHint">Tip: drag a .par2 file (or a folder containing it) into the window. Verification only reads files and never changes data.</sys:String>
+    <sys:String x:Key="L.RepairTitle">Repair files</sys:String>
+    <sys:String x:Key="L.RepairSubtitle">Rebuild damaged or missing files from the .par2 recovery set. Repaired files are written back in place.</sys:String>
+    <sys:String x:Key="L.RepairHint">Tip: drag a .par2 file (or a folder containing it) into the window. Repair restores damaged files and keeps the old file as a .1 backup.</sys:String>
+    <sys:String x:Key="L.RepairNow">Repair now</sys:String>
+    <sys:String x:Key="L.VerifyStart">Start verify</sys:String>
+    <sys:String x:Key="L.RepairStart">Start repair</sys:String>
+
+    <!-- Status bar / log -->
+    <sys:String x:Key="L.StatusReady">Ready</sys:String>
+    <sys:String x:Key="L.Cancel">Cancel</sys:String>
+    <sys:String x:Key="L.LogShow">Log ▾</sys:String>
+    <sys:String x:Key="L.LogHide">Hide log ▴</sys:String>
+    <sys:String x:Key="L.CopyLog">Copy log</sys:String>
+
+    <!-- Settings page -->
+    <sys:String x:Key="L.SettingsTitle">Settings</sys:String>
+    <sys:String x:Key="L.SettingsSubtitle">Configure default create options, language, and post-repair cleanup.</sys:String>
+    <sys:String x:Key="L.SectionAppearance">Appearance &amp; language</sys:String>
+    <sys:String x:Key="L.Theme">Theme</sys:String>
+    <sys:String x:Key="L.ThemeSystem">Follow system</sys:String>
+    <sys:String x:Key="L.ThemeLight">Light</sys:String>
+    <sys:String x:Key="L.ThemeDark">Dark</sys:String>
+    <sys:String x:Key="L.Language">Language</sys:String>
+    <sys:String x:Key="L.LangChinese">简体中文</sys:String>
+    <sys:String x:Key="L.LangEnglish">English</sys:String>
+    <sys:String x:Key="L.SectionDefaults">Default create options</sys:String>
+    <sys:String x:Key="L.DefaultsHint">Changes apply to the Create page immediately. Temporary edits on the Create page will not overwrite these defaults.</sys:String>
+    <sys:String x:Key="L.DefaultRedundancy">Default redundancy (%)</sys:String>
+    <sys:String x:Key="L.DefaultBlockSize">Default block size</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFiles">Default recovery files (optional)</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFilesTip">Leave blank for automatic (1–31).</sys:String>
+    <sys:String x:Key="L.SectionCleanup">Post-repair cleanup</sys:String>
+    <sys:String x:Key="L.CleanupHint">Runs only after a successful repair. All options are off by default. Enable "Move to Recycle Bin" to make deleted files recoverable.</sys:String>
+    <sys:String x:Key="L.CleanupBackups">Delete .1 backup files</sys:String>
+    <sys:String x:Key="L.CleanupBackupsDesc">When repairing a damaged file, par2 keeps the old file as a .1 backup. Delete backups created by this repair.</sys:String>
+    <sys:String x:Key="L.CleanupVolumes">Delete recovery files (.par2)</sys:String>
+    <sys:String x:Key="L.CleanupVolumesDesc">Delete the .par2 index file and matching .vol*.par2 volumes used by this repair.</sys:String>
+    <sys:String x:Key="L.CleanupRecycle">Move deleted files to Recycle Bin</sys:String>
+    <sys:String x:Key="L.CleanupRecycleDesc">When off, files are permanently deleted. When on, they can be restored from the Recycle Bin.</sys:String>
+    <sys:String x:Key="L.SectionShortcuts">Keyboard shortcuts</sys:String>
+    <sys:String x:Key="L.KeyChooseFile">Add files (Create) / choose .par2 (Verify, Repair)</sys:String>
+    <sys:String x:Key="L.KeyAddFolder">Add folder (Create page)</sys:String>
+    <sys:String x:Key="L.KeyDelete">Remove selected items (Create list)</sys:String>
+    <sys:String x:Key="L.KeySwitchPages">Switch to Create / Verify / Repair / Settings</sys:String>
+    <sys:String x:Key="L.KeyStartTask">Start the current page's task</sys:String>
+    <sys:String x:Key="L.KeyCancelTask">Cancel the running task</sys:String>
+
+    <!-- Verify/repair result view -->
+    <sys:String x:Key="L.ResOkFiles">Files OK</sys:String>
+    <sys:String x:Key="L.ResDamagedFiles">Damaged</sys:String>
+    <sys:String x:Key="L.ResMissingFiles">Missing</sys:String>
+    <sys:String x:Key="L.ResAvailableBlocks">Available blocks</sys:String>
+    <sys:String x:Key="L.ResColStatus">Status</sys:String>
+    <sys:String x:Key="L.ResColFile">File</sys:String>
+    <sys:String x:Key="L.ResColResult">Result</sys:String>
+    <sys:String x:Key="L.ResColDetail">Details</sys:String>
+    <sys:String x:Key="L.ResEmptyFiles">No per-file results were parsed. Expand the log for details.</sys:String>
+    <sys:String x:Key="L.ResBlockSummary">Available data blocks {0} / {1} ({2:0.#}%)</sys:String>
+    <sys:String x:Key="L.ResNoBlockStats">No block statistics parsed</sys:String>
+    <sys:String x:Key="L.ResRecoveryAvailable">Recovery blocks available {0}</sys:String>
+    <sys:String x:Key="L.ResRecoveryUsed">Used {0}</sys:String>
+    <sys:String x:Key="L.StatusOk">OK</sys:String>
+    <sys:String x:Key="L.StatusDamaged">Damaged</sys:String>
+    <sys:String x:Key="L.StatusMissing">Missing</sys:String>
+    <sys:String x:Key="L.StatusRenamed">Renamed</sys:String>
+    <sys:String x:Key="L.StatusUnknown">Unknown</sys:String>
+    <sys:String x:Key="L.DetailOk">All data blocks correct</sys:String>
+    <sys:String x:Key="L.DetailDamaged">Found {0} of {1} data blocks ({2} missing)</sys:String>
+    <sys:String x:Key="L.DetailMissing">File not found</sys:String>
+    <sys:String x:Key="L.DetailRenamed">Matches file: {0}</sys:String>
+
+    <!-- Parser progress phases -->
+    <sys:String x:Key="L.PhaseLoading">Loading recovery data</sys:String>
+    <sys:String x:Key="L.PhaseProcessing">Processing verification blocks</sys:String>
+    <sys:String x:Key="L.PhaseScanning">Scanning files</sys:String>
+    <sys:String x:Key="L.PhaseConstructing">Constructing recovery matrix</sys:String>
+    <sys:String x:Key="L.PhaseSolving">Solving equations</sys:String>
+    <sys:String x:Key="L.PhaseRepairing">Repairing data</sys:String>
+    <sys:String x:Key="L.PhaseWriting">Writing data</sys:String>
+    <sys:String x:Key="L.PhaseHashing">Hashing files</sys:String>
+    <sys:String x:Key="L.PhaseCreating">Creating recovery files</sys:String>
+    <sys:String x:Key="L.PhaseMatrix">Computing Reed-Solomon matrix</sys:String>
+    <sys:String x:Key="L.PhaseWriteRecovery">Writing recovery packets</sys:String>
+    <sys:String x:Key="L.PhaseWriteVerification">Writing verification packets</sys:String>
+    <sys:String x:Key="L.PhaseWriteRecovered">Writing recovered data</sys:String>
+    <sys:String x:Key="L.PhaseVerifyingSource">Verifying source files</sys:String>
+    <sys:String x:Key="L.PhaseVerifyingRepaired">Verifying repaired files</sys:String>
+    <sys:String x:Key="L.PhaseScanningExtra">Scanning extra files</sys:String>
+    <sys:String x:Key="L.PhaseOpening">Reading files</sys:String>
+    <sys:String x:Key="L.PhaseDoneSuffix"> (done)</sys:String>
+
+    <!-- Drag & drop -->
+    <sys:String x:Key="L.DragCreate">Drop to add files or folders</sys:String>
+    <sys:String x:Key="L.DragVerify">Drop to load a .par2 for verification</sys:String>
+    <sys:String x:Key="L.DragRepair">Drop to load a .par2 for repair</sys:String>
+
+    <!-- Dialogs -->
+    <sys:String x:Key="L.DialogSelectFiles">Choose files to protect</sys:String>
+    <sys:String x:Key="L.DialogSelectFolder">Choose a folder to protect</sys:String>
+    <sys:String x:Key="L.DialogSavePar2">Choose output PAR2 file</sys:String>
+    <sys:String x:Key="L.DialogSelectBaseDir">Choose base directory</sys:String>
+    <sys:String x:Key="L.DialogSelectPar2">Choose PAR2 file</sys:String>
+    <sys:String x:Key="L.FilterPar2">PAR2 recovery files (*.par2)|*.par2</sys:String>
+    <sys:String x:Key="L.FilterPar2All">PAR2 recovery files (*.par2)|*.par2|All files (*.*)|*.*</sys:String>
+
+    <!-- Banners / validation errors -->
+    <sys:String x:Key="L.WarnNoPar2InDrop">No .par2 file was found in the dropped items.</sys:String>
+    <sys:String x:Key="L.WarnSelectFilesFirst">Add files or folders to protect first.</sys:String>
+    <sys:String x:Key="L.WarnEnterRedundancy">Enter a redundancy between 1 and 100.</sys:String>
+    <sys:String x:Key="L.WarnEnterBlocks">Enter a recovery block count between 1 and 65535.</sys:String>
+    <sys:String x:Key="L.WarnEnterRecoveryFiles">Leave recovery files blank, or enter a value between 1 and 31.</sys:String>
+    <sys:String x:Key="L.WarnEnterOutput">Specify the output PAR2 file path.</sys:String>
+    <sys:String x:Key="L.ErrInvalidOutput">Invalid output path: </sys:String>
+    <sys:String x:Key="L.ErrInvalidOutputPath">Invalid output path.</sys:String>
+    <sys:String x:Key="L.ErrCreateOutputDir">Cannot create output directory: </sys:String>
+    <sys:String x:Key="L.WarnNoUsableSource">No usable source files (the output file itself and existing volumes with the same name are excluded).</sys:String>
+    <sys:String x:Key="L.ErrInvalidBaseDir">Invalid base directory: </sys:String>
+    <sys:String x:Key="L.ErrBaseDirNotExist">Base directory does not exist: </sys:String>
+    <sys:String x:Key="L.WarnFilesOutsideBase">Selected files must be inside the base directory: </sys:String>
+    <sys:String x:Key="L.ErrSameDrive">Selected files must be on the same drive.</sys:String>
+    <sys:String x:Key="L.ErrOptionalIntFormat">Enter an integer between {0} and {1}, or leave blank for automatic.</sys:String>
+    <sys:String x:Key="L.WarnChoosePar2">Choose a .par2 file.</sys:String>
+    <sys:String x:Key="L.WarnNoPar2InFolder">No .par2 file found in that folder.</sys:String>
+    <sys:String x:Key="L.ErrPar2NotFound">The specified .par2 file was not found.</sys:String>
+    <sys:String x:Key="L.ErrInvalidPath">Invalid file path.</sys:String>
+    <sys:String x:Key="L.ErrBackendMissing">Backend program backend\par2.exe was not found. Please reinstall or check the program files.</sys:String>
+    <sys:String x:Key="L.ErrBackendStart">Cannot start the par2 backend: </sys:String>
+    <sys:String x:Key="L.TaskCanceled">Task canceled.</sys:String>
+    <sys:String x:Key="L.StatusCanceled">Canceled</sys:String>
+    <sys:String x:Key="L.StatusStartFailed">Failed to start</sys:String>
+    <sys:String x:Key="L.StatusStarting">Starting par2…</sys:String>
+    <sys:String x:Key="L.StatusCanceling">Canceling…</sys:String>
+    <sys:String x:Key="L.StatusCreateDone">Create complete</sys:String>
+    <sys:String x:Key="L.StatusCreateFailed">Create failed</sys:String>
+    <sys:String x:Key="L.CreateDoneBanner">Recovery set created: </sys:String>
+    <sys:String x:Key="L.CreateFailedBanner">Create failed (exit code {0}). Expand the log for details.</sys:String>
+    <sys:String x:Key="L.StatusVerifyDone">Verify complete</sys:String>
+    <sys:String x:Key="L.VerifyAllOk">Verification complete: all files are OK, no repair needed.</sys:String>
+    <sys:String x:Key="L.StatusNeedsRepair">Repair needed</sys:String>
+    <sys:String x:Key="L.VerifyNeedsRepair">Verification complete: damaged or missing files were detected, and recovery data is sufficient. You can repair now.</sys:String>
+    <sys:String x:Key="L.StatusUnrepairable">Cannot repair</sys:String>
+    <sys:String x:Key="L.VerifyUnrepairable">Verification complete: files are damaged or missing, and there is not enough recovery data to repair them.</sys:String>
+    <sys:String x:Key="L.StatusVerifyError">Verify error</sys:String>
+    <sys:String x:Key="L.VerifyErrorBanner">Verification did not complete normally (exit code {0}). Expand the log for details.</sys:String>
+    <sys:String x:Key="L.StatusRepairDone">Repair complete</sys:String>
+    <sys:String x:Key="L.RepairDoneBanner">Repair complete. Files were restored successfully.</sys:String>
+    <sys:String x:Key="L.RepairFailedBanner">Repair failed: not enough recovery data.</sys:String>
+    <sys:String x:Key="L.StatusRepairError">Repair error</sys:String>
+    <sys:String x:Key="L.RepairErrorBanner">Repair did not complete normally (exit code {0}). Expand the log for details.</sys:String>
+    <sys:String x:Key="L.CleanupDone">Cleaned up {0} file(s)</sys:String>
+    <sys:String x:Key="L.CleanupDoneRecycled">Cleaned up {0} file(s) (moved to Recycle Bin)</sys:String>
+    <sys:String x:Key="L.CleanupDoneFailed">Cleaned up {0} file(s), {1} failed</sys:String>
+    <sys:String x:Key="L.CleanupDoneRecycledFailed">Cleaned up {0} file(s) (moved to Recycle Bin), {1} failed</sys:String>
+</ResourceDictionary>

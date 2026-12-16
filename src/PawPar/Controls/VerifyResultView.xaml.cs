@@ -1,11 +1,14 @@
 using System.Windows;
 using System.Windows.Controls;
 using PawPar.Models;
+using PawPar.Services;
 
 namespace PawPar.Controls;
 
 public partial class VerifyResultView : UserControl
 {
+    private VerifyReport? _report;
+
     public VerifyResultView()
     {
         InitializeComponent();
@@ -13,13 +16,23 @@ public partial class VerifyResultView : UserControl
 
     public void Clear()
     {
+        _report = null;
         Visibility = Visibility.Collapsed;
         FilesListView.ItemsSource = null;
         EmptyFilesText.Visibility = Visibility.Collapsed;
     }
 
+    public void RefreshLanguage()
+    {
+        if (_report is not null)
+        {
+            ShowReport(_report);
+        }
+    }
+
     public void ShowReport(VerifyReport report)
     {
+        _report = report;
         OkCountText.Text = report.OkCount.ToString();
         DamagedCountText.Text = report.DamagedCount.ToString();
         MissingCountText.Text = report.MissingCount.ToString();
@@ -32,27 +45,29 @@ public partial class VerifyResultView : UserControl
         {
             var percent = report.AvailableRatio * 100;
             BlocksProgress.Value = percent;
-            BlockSummaryText.Text = $"可用数据块 {report.AvailableDataBlocks} / {report.TotalDataBlocks}（{percent:0.#}%）";
+            BlockSummaryText.Text = Loc.T("L.ResBlockSummary",
+                report.AvailableDataBlocks, report.TotalDataBlocks, percent);
         }
         else
         {
             BlocksProgress.Value = 0;
-            BlockSummaryText.Text = "未解析到数据块统计";
+            BlockSummaryText.Text = Loc.T("L.ResNoBlockStats");
         }
 
         var parts = new List<string>();
         if (report.RecoveryBlocksAvailable > 0)
         {
-            parts.Add($"可用恢复块 {report.RecoveryBlocksAvailable}");
+            parts.Add(Loc.T("L.ResRecoveryAvailable", report.RecoveryBlocksAvailable));
         }
 
         if (report.RecoveryBlocksUsed > 0)
         {
-            parts.Add($"本次使用 {report.RecoveryBlocksUsed}");
+            parts.Add(Loc.T("L.ResRecoveryUsed", report.RecoveryBlocksUsed));
         }
 
         RecoverySummaryText.Text = string.Join(" · ", parts);
 
+        FilesListView.ItemsSource = null;
         FilesListView.ItemsSource = report.Files;
         EmptyFilesText.Visibility = report.Files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Visibility = Visibility.Visible;

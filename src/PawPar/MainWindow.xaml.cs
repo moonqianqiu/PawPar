@@ -4,6 +4,8 @@ using System.IO;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using Microsoft.Win32;
 using PawPar.Models;
@@ -21,6 +23,14 @@ public partial class MainWindow : Window
         Info
     }
 
+    private sealed record RepairCleanupContext(
+        string Directory,
+        string Par2Path,
+        HashSet<string> ExistingBackups,
+        bool DeleteBackups,
+        bool DeleteVolumes,
+        bool UseRecycleBin);
+
     private readonly AppSettings _settings;
     private readonly ObservableCollection<TargetEntry> _entries = new();
     private readonly Par2Runner _runner = new();
@@ -32,31 +42,43 @@ public partial class MainWindow : Window
     private bool _syncingNumbers;
     private int _mode;
     private string _lastPar2Path = "";
+    private string _backendVersion = "";
 
     public MainWindow(AppSettings settings, string[]? initialPaths = null)
     {
         _settings = settings;
+        _initializing = true;
         InitializeComponent();
 
         FileListView.ItemsSource = _entries;
 
-        _initializing = true;
         ThemeCombo.SelectedIndex = ThemeManager.Current switch
         {
             AppTheme.Light => 1,
             AppTheme.Dark => 2,
             _ => 0
         };
+        LanguageCombo.SelectedIndex = Loc.IsEnglish ? 1 : 0;
         var initialRedundancy = Math.Clamp(_settings.Redundancy, 1, 100);
-        RedundancyBox.Text = initialRedundancy.ToString();
-        RedundancySlider.Value = initialRedundancy;
-        BlockSizeCombo.SelectedIndex = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
-        RecoveryFilesBox.Text = _settings.RecoveryFileCount is >= 1 and <= 31
+        var initialBlockSize = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
+        var initialRecoveryFiles = _settings.RecoveryFileCount is >= 1 and <= 31
             ? _settings.RecoveryFileCount.ToString()
             : "";
+
+        RedundancyBox.Text = initialRedundancy.ToString();
+        RedundancySlider.Value = initialRedundancy;
+        BlockSizeCombo.SelectedIndex = initialBlockSize;
+        RecoveryFilesBox.Text = initialRecoveryFiles;
         SizingCombo.SelectedIndex = 0;
         PercentModeRadio.IsChecked = true;
         BaseDirBox.TextChanged += (_, _) => UpdateEstimate();
+
+        DefaultRedundancyBox.Text = initialRedundancy.ToString();
+        DefaultBlockSizeCombo.SelectedIndex = initialBlockSize;
+        DefaultRecoveryFilesBox.Text = initialRecoveryFiles;
+        CleanupBackupsCheck.IsChecked = _settings.CleanupBackups;
+        CleanupVolumesCheck.IsChecked = _settings.CleanupRecoveryVolumes;
+        CleanupRecycleCheck.IsChecked = _settings.CleanupUseRecycleBin;
 
         ThemeManager.EffectiveThemeChanged += ThemeManager_EffectiveThemeChanged;
 
@@ -106,29 +128,27 @@ public partial class MainWindow : Window
     private async void Window_Loaded(object sender, RoutedEventArgs e)
     {
         _initializing = false;
-        var version = await BackendLocator.GetVersionAsync();
-        if (string.IsNullOrWhiteSpace(version))
+        _backendVersion = await BackendLocator.GetVersionAsync() ?? "";
+        UpdateBackendInfo();
+    }
+
+    private void UpdateBackendInfo()
+    {
+        if (string.IsNullOrWhiteSpace(_backendVersion))
         {
-            BackendInfoText.Text = "后端：未找到 backend\\par2.exe";
+            BackendInfoText.Text = Loc.T("L.BackendMissing");
         }
         else
         {
-            BackendInfoText.Text = "后端：" + version.Replace(" version ", " v", StringComparison.OrdinalIgnoreCase);
+            BackendInfoText.Text = Loc.T("L.BackendPrefix") +
+                _backendVersion.Replace(" version ", " v", StringComparison.OrdinalIgnoreCase);
         }
     }
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
-        if (int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) && redundancy is >= 1 and <= 100)
-        {
-            _settings.Redundancy = redundancy;
-        }
-
-        _settings.BlockSizeIndex = Math.Max(0, BlockSizeCombo.SelectedIndex);
-        _settings.RecoveryFileCount = int.TryParse(RecoveryFilesBox.Text.Trim(), out var recovery) && recovery is >= 1 and <= 31
-            ? recovery
-            : 0;
         _settings.Theme = ThemeManager.Current.ToString();
+        _settings.Language = Loc.Language;
         SettingsService.Save(_settings);
 
         ThemeManager.EffectiveThemeChanged -= ThemeManager_EffectiveThemeChanged;
@@ -172,6 +192,123 @@ public partial class MainWindow : Window
         SettingsService.Save(_settings);
     }
 
+    // ---------- Language & settings page ----------
+
+    private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing || LanguageCombo is null)
+        {
+            return;
+        }
+
+        var language = LanguageCombo.SelectedIndex == 1 ? Loc.English : Loc.Chinese;
+        if (string.Equals(language, Loc.Language, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _settings.Language = language;
+        Loc.Apply(language);
+        SettingsService.Save(_settings);
+        ApplyLanguage();
+    }
+
+    private void ApplyLanguage()
+    {
+        HideAllBanners();
+        VerifyResultView.RefreshLanguage();
+        RepairResultView.RefreshLanguage();
+        UpdateBackendInfo();
+        UpdateEstimate();
+        if (!_running)
+        {
+            StatusText.Text = Loc.T("L.StatusReady");
+        }
+
+        SetLogVisible(LogPanel.Visibility == Visibility.Visible);
+    }
+
+    private void SettingsDefaults_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_initializing || DefaultRedundancyBox is null)
+        {
+            return;
+        }
+
+        var changed = false;
+
+        if (int.TryParse(DefaultRedundancyBox.Text.Trim(), out var redundancy) && redundancy is >= 1 and <= 100)
+        {
+            if (_settings.Redundancy != redundancy)
+            {
+                _settings.Redundancy = redundancy;
+                changed = true;
+            }
+        }
+
+        if (DefaultBlockSizeCombo.SelectedIndex >= 0 && _settings.BlockSizeIndex != DefaultBlockSizeCombo.SelectedIndex)
+        {
+            _settings.BlockSizeIndex = DefaultBlockSizeCombo.SelectedIndex;
+            changed = true;
+        }
+
+        var recoveryText = DefaultRecoveryFilesBox.Text.Trim();
+        if (recoveryText.Length == 0)
+        {
+            if (_settings.RecoveryFileCount != 0)
+            {
+                _settings.RecoveryFileCount = 0;
+                changed = true;
+            }
+        }
+        else if (int.TryParse(recoveryText, out var recovery) && recovery is >= 1 and <= 31)
+        {
+            if (_settings.RecoveryFileCount != recovery)
+            {
+                _settings.RecoveryFileCount = recovery;
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            SettingsService.Save(_settings);
+            ApplyDefaultsToCreatePage();
+        }
+    }
+
+    private void ApplyDefaultsToCreatePage()
+    {
+        var wasInitializing = _initializing;
+        _initializing = true;
+        _syncingNumbers = true;
+
+        var redundancy = Math.Clamp(_settings.Redundancy, 1, 100);
+        RedundancyBox.Text = redundancy.ToString();
+        RedundancySlider.Value = redundancy;
+        BlockSizeCombo.SelectedIndex = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
+        RecoveryFilesBox.Text = _settings.RecoveryFileCount is >= 1 and <= 31
+            ? _settings.RecoveryFileCount.ToString()
+            : "";
+
+        _syncingNumbers = false;
+        _initializing = wasInitializing;
+        UpdateEstimate();
+    }
+
+    private void SettingsCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_initializing || CleanupBackupsCheck is null)
+        {
+            return;
+        }
+
+        _settings.CleanupBackups = CleanupBackupsCheck.IsChecked == true;
+        _settings.CleanupRecoveryVolumes = CleanupVolumesCheck.IsChecked == true;
+        _settings.CleanupUseRecycleBin = CleanupRecycleCheck.IsChecked == true;
+        SettingsService.Save(_settings);
+    }
+
     // ---------- Navigation ----------
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
@@ -181,17 +318,131 @@ public partial class MainWindow : Window
             return;
         }
 
-        _mode = CreateNav.IsChecked == true ? 0 : VerifyNav.IsChecked == true ? 1 : 2;
+        _mode = CreateNav.IsChecked == true ? 0
+            : VerifyNav.IsChecked == true ? 1
+            : RepairNav.IsChecked == true ? 2
+            : 3;
         CreatePanel.Visibility = _mode == 0 ? Visibility.Visible : Visibility.Collapsed;
         VerifyPanel.Visibility = _mode == 1 ? Visibility.Visible : Visibility.Collapsed;
         RepairPanel.Visibility = _mode == 2 ? Visibility.Visible : Visibility.Collapsed;
+        SettingsPanel.Visibility = _mode == 3 ? Visibility.Visible : Visibility.Collapsed;
+        if (_mode == 3)
+        {
+            HideDragOverlay();
+        }
+    }
+
+    // ---------- Keyboard shortcuts ----------
+
+    private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        var key = e.Key == Key.System ? e.SystemKey : e.Key;
+        var modifiers = Keyboard.Modifiers;
+        var ctrl = modifiers.HasFlag(ModifierKeys.Control);
+        var shift = modifiers.HasFlag(ModifierKeys.Shift);
+        var alt = modifiers.HasFlag(ModifierKeys.Alt);
+
+        if (key == Key.Escape && _running)
+        {
+            CancelButton_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+            return;
+        }
+
+        if (alt)
+        {
+            return;
+        }
+
+        if (ctrl && key is >= Key.D1 and <= Key.D4)
+        {
+            var target = key switch
+            {
+                Key.D1 => CreateNav,
+                Key.D2 => VerifyNav,
+                Key.D3 => RepairNav,
+                _ => SettingsNav
+            };
+            if (target.IsEnabled)
+            {
+                target.IsChecked = true;
+            }
+
+            e.Handled = true;
+            return;
+        }
+
+        if (key == Key.F5)
+        {
+            if (_running)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            switch (_mode)
+            {
+                case 0:
+                    CreateStartButton_Click(this, new RoutedEventArgs());
+                    break;
+                case 1:
+                    VerifyStartButton_Click(this, new RoutedEventArgs());
+                    break;
+                case 2:
+                    RepairStartButton_Click(this, new RoutedEventArgs());
+                    break;
+            }
+
+            return;
+        }
+
+        if (ctrl && key == Key.O)
+        {
+            if (_running)
+            {
+                return;
+            }
+
+            e.Handled = true;
+            if (shift)
+            {
+                if (_mode == 0)
+                {
+                    AddFolderButton_Click(this, new RoutedEventArgs());
+                }
+            }
+            else
+            {
+                switch (_mode)
+                {
+                    case 0:
+                        AddFilesButton_Click(this, new RoutedEventArgs());
+                        break;
+                    case 1:
+                        VerifyBrowseButton_Click(this, new RoutedEventArgs());
+                        break;
+                    case 2:
+                        RepairBrowseButton_Click(this, new RoutedEventArgs());
+                        break;
+                }
+            }
+
+            return;
+        }
+
+        if (key == Key.Delete && _mode == 0 && !_running && FileListView.IsKeyboardFocusWithin &&
+            Keyboard.FocusedElement is not TextBoxBase)
+        {
+            RemoveButton_Click(this, new RoutedEventArgs());
+            e.Handled = true;
+        }
     }
 
     // ---------- Drag & drop ----------
 
     private void Window_DragOver(object sender, DragEventArgs e)
     {
-        if (!_running && e.Data.GetDataPresent(DataFormats.FileDrop))
+        if (!_running && _mode != 3 && e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             e.Effects = DragDropEffects.Copy;
             ShowDragOverlay();
@@ -219,9 +470,9 @@ public partial class MainWindow : Window
 
         DragOverlayText.Text = _mode switch
         {
-            0 => "松开以添加文件或文件夹",
-            1 => "松开以载入 .par2 进行校验",
-            _ => "松开以载入 .par2 进行修复"
+            0 => Loc.T("L.DragCreate"),
+            1 => Loc.T("L.DragVerify"),
+            _ => Loc.T("L.DragRepair")
         };
         DragOverlay.Visibility = Visibility.Visible;
     }
@@ -237,7 +488,7 @@ public partial class MainWindow : Window
     private void Window_Drop(object sender, DragEventArgs e)
     {
         HideDragOverlay();
-        if (_running)
+        if (_running || _mode == 3)
         {
             return;
         }
@@ -290,12 +541,12 @@ public partial class MainWindow : Window
             if (_mode == 1)
             {
                 HideBanner(VerifyBanner);
-                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, "没有在拖入的内容中找到 .par2 文件。");
+                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InDrop"));
             }
             else
             {
                 HideBanner(RepairBanner);
-                ShowBanner(RepairBanner, RepairBannerText, BannerKind.Warning, "没有在拖入的内容中找到 .par2 文件。");
+                ShowBanner(RepairBanner, RepairBannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InDrop"));
             }
 
             return;
@@ -480,7 +731,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "选择要保护的文件",
+            Title = Loc.T("L.DialogSelectFiles"),
             Multiselect = true,
             CheckFileExists = true
         };
@@ -505,7 +756,7 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "选择要保护的文件夹",
+            Title = Loc.T("L.DialogSelectFolder"),
             Multiselect = false
         };
 
@@ -576,8 +827,8 @@ public partial class MainWindow : Window
     {
         var dialog = new SaveFileDialog
         {
-            Title = "选择输出 PAR2 文件",
-            Filter = "PAR2 恢复文件 (*.par2)|*.par2",
+            Title = Loc.T("L.DialogSavePar2"),
+            Filter = Loc.T("L.FilterPar2"),
             DefaultExt = ".par2",
             AddExtension = true,
             OverwritePrompt = true,
@@ -750,17 +1001,17 @@ public partial class MainWindow : Window
 
         if (_entries.Count == 0)
         {
-            FileSummaryText.Text = "尚未添加文件";
+            FileSummaryText.Text = Loc.T("L.NoFiles");
         }
         else
         {
-            FileSummaryText.Text =
-                $"已添加 {_entries.Count} 项 · 共 {files.Count} 个文件 · 总计 {TargetEntry.FormatSize(totalSize)} · 最大文件 {TargetEntry.FormatSize(maxFile)}";
+            FileSummaryText.Text = Loc.T("L.SummaryFormat", _entries.Count, files.Count,
+                TargetEntry.FormatSize(totalSize), TargetEntry.FormatSize(maxFile));
         }
 
         if (_entries.Count == 0)
         {
-            EstimateText.Text = "添加文件后在这里显示源块、恢复块与恢复数据大小预估。";
+            EstimateText.Text = Loc.T("L.EstimateEmpty");
             return;
         }
 
@@ -814,8 +1065,8 @@ public partial class MainWindow : Window
         if (!inputValid)
         {
             EstimateText.Text = PercentModeRadio.IsChecked == true
-                ? "预估：请检查冗余率（1–100 的整数）。"
-                : "预估：请检查恢复块数（1–65535 的整数）。";
+                ? Loc.T("L.EstimateInvalidRedundancy")
+                : Loc.T("L.EstimateInvalidBlocks");
             return;
         }
 
@@ -823,21 +1074,24 @@ public partial class MainWindow : Window
         var volumePart = (SizingCombo.SelectedIndex, int.TryParse(RecoveryFilesBox.Text.Trim(), out var rf) && rf is >= 1 and <= 31)
             switch
             {
-                (2, _) => "卷大小受限 (-l)",
-                (_, true) => $"恢复卷 {rf} 个（约 {TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, rf)))} / 个）",
-                _ => "卷数自动"
+                (2, _) => Loc.T("L.VolumeLimited"),
+                (_, true) => Loc.T("L.VolumeCount", rf, TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, rf)))),
+                _ => Loc.T("L.VolumeAuto")
             };
 
-        EstimateText.Text =
-            $"源块约 {sourceBlocks:N0} 个（{TargetEntry.FormatSize(blockSize)}）· " +
-            $"恢复块约 {recoveryBlocks:N0} 个 · 恢复数据约 {TargetEntry.FormatSize(recoveryBytes)} · {volumePart}";
+        EstimateText.Text = Loc.T("L.EstimateFormat",
+            sourceBlocks.ToString("N0"),
+            TargetEntry.FormatSize(blockSize),
+            recoveryBlocks.ToString("N0"),
+            TargetEntry.FormatSize(recoveryBytes),
+            volumePart);
     }
 
     private void BrowseBaseDirButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog
         {
-            Title = "选择基准目录",
+            Title = Loc.T("L.DialogSelectBaseDir"),
             Multiselect = false
         };
 
@@ -877,7 +1131,7 @@ public partial class MainWindow : Window
 
         if (_entries.Count == 0)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "请先添加要保护的文件或文件夹。");
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnSelectFilesFirst"));
             return;
         }
 
@@ -889,7 +1143,7 @@ public partial class MainWindow : Window
         {
             if (!int.TryParse(RedundancyBox.Text.Trim(), out redundancy) || redundancy is < 1 or > 100)
             {
-                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "冗余率请输入 1–100 的整数。");
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnEnterRedundancy"));
                 return;
             }
         }
@@ -898,7 +1152,7 @@ public partial class MainWindow : Window
             if (!int.TryParse(RecoveryBlocksBox.Text.Trim(), out recoveryBlockCount) ||
                 recoveryBlockCount is < 1 or > 65535)
             {
-                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "恢复块数请输入 1–65535 的整数。");
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnEnterBlocks"));
                 return;
             }
         }
@@ -911,7 +1165,7 @@ public partial class MainWindow : Window
             if (recoveryText.Length > 0 &&
                 (!int.TryParse(recoveryText, out recoveryFiles) || recoveryFiles is < 1 or > 31))
             {
-                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "恢复文件数请留空，或输入 1–31 的整数。");
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnEnterRecoveryFiles"));
                 return;
             }
         }
@@ -927,7 +1181,7 @@ public partial class MainWindow : Window
         var output = OutputPathBox.Text.Trim().Trim('"');
         if (output.Length == 0)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "请指定输出 PAR2 文件路径。");
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnEnterOutput"));
             return;
         }
 
@@ -943,14 +1197,14 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "输出路径无效：" + ex.Message);
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrInvalidOutput") + ex.Message);
             return;
         }
 
         var outputDir = Path.GetDirectoryName(outputFull);
         if (string.IsNullOrEmpty(outputDir))
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "输出路径无效。");
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrInvalidOutputPath"));
             return;
         }
 
@@ -960,15 +1214,14 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "无法创建输出目录：" + ex.Message);
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrCreateOutputDir") + ex.Message);
             return;
         }
 
         var files = ExpandEntries(outputFull);
         if (files.Count == 0)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning,
-                "没有可用的源文件（输出文件本身和同名的已有恢复卷不会被当作源文件）。");
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnNoUsableSource"));
             return;
         }
 
@@ -982,21 +1235,20 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "基准目录无效：" + ex.Message);
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrInvalidBaseDir") + ex.Message);
                 return;
             }
 
             if (!Directory.Exists(baseDir))
             {
-                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "基准目录不存在：" + baseDir);
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrBaseDirNotExist") + baseDir);
                 return;
             }
 
             var outside = files.FirstOrDefault(f => !IsSameOrChild(f, baseDir));
             if (outside is not null)
             {
-                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning,
-                    "所选文件必须位于基准目录中：" + outside);
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnFilesOutsideBase") + outside);
                 return;
             }
         }
@@ -1005,7 +1257,7 @@ public partial class MainWindow : Window
             baseDir = FindCommonRoot(files);
             if (string.IsNullOrEmpty(baseDir))
             {
-                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "所选文件必须位于同一磁盘中。");
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrSameDrive"));
                 return;
             }
         }
@@ -1091,7 +1343,7 @@ public partial class MainWindow : Window
 
         if (!int.TryParse(trimmed, out value) || value < min || value > max)
         {
-            error = $"请输入 {min}–{max} 的整数，或留空自动。";
+            error = Loc.T("L.ErrOptionalIntFormat", min, max);
             return false;
         }
 
@@ -1222,8 +1474,8 @@ public partial class MainWindow : Window
     {
         var dialog = new OpenFileDialog
         {
-            Title = "选择 PAR2 文件",
-            Filter = "PAR2 恢复文件 (*.par2)|*.par2|所有文件 (*.*)|*.*",
+            Title = Loc.T("L.DialogSelectPar2"),
+            Filter = Loc.T("L.FilterPar2All"),
             CheckFileExists = true
         };
 
@@ -1348,7 +1600,7 @@ public partial class MainWindow : Window
         var target = box.Text.Trim().Trim('"');
         if (target.Length == 0)
         {
-            ShowBanner(banner, bannerText, BannerKind.Warning, "请选择 .par2 文件。");
+            ShowBanner(banner, bannerText, BannerKind.Warning, Loc.T("L.WarnChoosePar2"));
             return;
         }
 
@@ -1357,7 +1609,7 @@ public partial class MainWindow : Window
             var found = FindPar2InFolder(target);
             if (found is null)
             {
-                ShowBanner(banner, bannerText, BannerKind.Warning, "该文件夹中没有找到 .par2 文件。");
+                ShowBanner(banner, bannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InFolder"));
                 return;
             }
 
@@ -1367,14 +1619,14 @@ public partial class MainWindow : Window
 
         if (!File.Exists(target))
         {
-            ShowBanner(banner, bannerText, BannerKind.Error, "找不到指定的 .par2 文件。");
+            ShowBanner(banner, bannerText, BannerKind.Error, Loc.T("L.ErrPar2NotFound"));
             return;
         }
 
         var directory = Path.GetDirectoryName(target);
         if (string.IsNullOrEmpty(directory))
         {
-            ShowBanner(banner, bannerText, BannerKind.Error, "无效的文件路径。");
+            ShowBanner(banner, bannerText, BannerKind.Error, Loc.T("L.ErrInvalidPath"));
             return;
         }
 
@@ -1419,7 +1671,24 @@ public partial class MainWindow : Window
         TaskProgress.IsIndeterminate = true;
         TaskProgress.Value = 0;
         PercentText.Text = "";
-        StatusText.Text = "正在启动 par2…";
+        StatusText.Text = Loc.T("L.StatusStarting");
+
+        RepairCleanupContext? cleanupContext = null;
+        if (request.Operation == Par2Operation.Repair &&
+            (_settings.CleanupBackups || _settings.CleanupRecoveryVolumes))
+        {
+            var par2Name = request.Arguments.Count > 0 ? request.Arguments[^1] : "";
+            var par2Full = Path.GetFullPath(Path.Combine(request.WorkingDirectory, par2Name));
+            cleanupContext = new RepairCleanupContext(
+                request.WorkingDirectory,
+                par2Full,
+                _settings.CleanupBackups
+                    ? CleanupService.SnapshotBackupLikeFiles(request.WorkingDirectory)
+                    : new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+                _settings.CleanupBackups,
+                _settings.CleanupRecoveryVolumes,
+                _settings.CleanupUseRecycleBin);
+        }
 
         _cts = new CancellationTokenSource();
         Par2RunResult result;
@@ -1444,7 +1713,7 @@ public partial class MainWindow : Window
 
         try
         {
-            ApplyOutcome(request.Operation, result);
+            ApplyOutcome(request.Operation, result, cleanupContext);
         }
         finally
         {
@@ -1467,6 +1736,7 @@ public partial class MainWindow : Window
         CreateNav.IsEnabled = !running;
         VerifyNav.IsEnabled = !running;
         RepairNav.IsEnabled = !running;
+        SettingsNav.IsEnabled = !running;
         VerifyCreatedButton.IsEnabled = !running;
         VerifyRepairNowButton.IsEnabled = !running;
 
@@ -1514,7 +1784,7 @@ public partial class MainWindow : Window
         LogTextBox.ScrollToEnd();
     }
 
-    private void ApplyOutcome(Par2Operation operation, Par2RunResult result)
+    private void ApplyOutcome(Par2Operation operation, Par2RunResult result, RepairCleanupContext? cleanupContext)
     {
         var banner = operation switch
         {
@@ -1533,22 +1803,23 @@ public partial class MainWindow : Window
 
         if (result.Canceled)
         {
-            StatusText.Text = "已取消";
-            ShowBanner(banner, text, BannerKind.Warning, "任务已取消。");
+            StatusText.Text = Loc.T("L.StatusCanceled");
+            ShowBanner(banner, text, BannerKind.Warning, Loc.T("L.TaskCanceled"));
             return;
         }
 
         if (!string.IsNullOrEmpty(result.Error))
         {
-            StatusText.Text = "启动失败";
+            StatusText.Text = Loc.T("L.StatusStartFailed");
             SetLogVisible(true);
-            ShowBanner(banner, text, BannerKind.Error, "无法启动 par2 后端：" + result.Error);
+            ShowBanner(banner, text, BannerKind.Error, Loc.T("L.ErrBackendStart") + result.Error);
             return;
         }
 
+        VerifyReport? report = null;
         if (operation != Par2Operation.Create)
         {
-            var report = Par2OutputParser.ParseReport(result.Log);
+            report = Par2OutputParser.ParseReport(result.Log);
             var view = operation == Par2Operation.Verify ? VerifyResultView : RepairResultView;
             if (report.Files.Count > 0 || report.TotalDataBlocks > 0)
             {
@@ -1565,19 +1836,18 @@ public partial class MainWindow : Window
             case Par2Operation.Create:
                 if (result.ExitCode == 0)
                 {
-                    StatusText.Text = "创建完成";
+                    StatusText.Text = Loc.T("L.StatusCreateDone");
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
-                    ShowBanner(banner, text, BannerKind.Success, "恢复卷创建完成：" + _lastPar2Path);
+                    ShowBanner(banner, text, BannerKind.Success, Loc.T("L.CreateDoneBanner") + _lastPar2Path);
                     VerifyCreatedButton.Visibility = Visibility.Visible;
                 }
                 else
                 {
                     _lastPar2Path = "";
-                    StatusText.Text = "创建失败";
+                    StatusText.Text = Loc.T("L.StatusCreateFailed");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error,
-                        $"创建失败（退出码 {result.ExitCode}），请展开运行日志查看详情。");
+                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.CreateFailedBanner", result.ExitCode));
                 }
 
                 break;
@@ -1585,30 +1855,28 @@ public partial class MainWindow : Window
             case Par2Operation.Verify:
                 if (result.ExitCode == 0)
                 {
-                    StatusText.Text = "校验完成";
+                    StatusText.Text = Loc.T("L.StatusVerifyDone");
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
-                    ShowBanner(banner, text, BannerKind.Success, "校验完成：所有文件完好，无需修复。");
+                    ShowBanner(banner, text, BannerKind.Success, Loc.T("L.VerifyAllOk"));
                 }
                 else if (result.ExitCode == 1)
                 {
-                    StatusText.Text = "需要修复";
-                    ShowBanner(banner, text, BannerKind.Warning,
-                        "校验完成：检测到文件损坏或缺失，但恢复数据足够，可以立即修复。");
+                    StatusText.Text = Loc.T("L.StatusNeedsRepair");
+                    ShowBanner(banner, text, BannerKind.Warning, Loc.T("L.VerifyNeedsRepair"));
                     VerifyRepairNowButton.Visibility = Visibility.Visible;
                 }
                 else if (result.ExitCode == 2)
                 {
-                    StatusText.Text = "无法修复";
+                    StatusText.Text = Loc.T("L.StatusUnrepairable");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error, "校验完成：文件损坏或缺失，且恢复数据不足，无法修复。");
+                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.VerifyUnrepairable"));
                 }
                 else
                 {
-                    StatusText.Text = "校验出错";
+                    StatusText.Text = Loc.T("L.StatusVerifyError");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error,
-                        $"校验未正常完成（退出码 {result.ExitCode}），请展开运行日志查看详情。");
+                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.VerifyErrorBanner", result.ExitCode));
                 }
 
                 break;
@@ -1616,33 +1884,84 @@ public partial class MainWindow : Window
             case Par2Operation.Repair:
                 if (result.ExitCode == 0)
                 {
-                    StatusText.Text = "修复完成";
+                    StatusText.Text = Loc.T("L.StatusRepairDone");
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
-                    ShowBanner(banner, text, BannerKind.Success, "修复完成，文件已成功恢复。");
+                    var message = Loc.T("L.RepairDoneBanner");
+                    if (cleanupContext is not null && report is not null)
+                    {
+                        var cleanupSummary = RunPostRepairCleanup(cleanupContext, report);
+                        if (cleanupSummary.Length > 0)
+                        {
+                            message += " " + cleanupSummary;
+                        }
+                    }
+
+                    ShowBanner(banner, text, BannerKind.Success, message);
                 }
                 else if (result.ExitCode == 2)
                 {
-                    StatusText.Text = "无法修复";
+                    StatusText.Text = Loc.T("L.StatusUnrepairable");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error, "修复失败：恢复数据不足，无法修复。");
+                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.RepairFailedBanner"));
                 }
                 else
                 {
-                    StatusText.Text = "修复出错";
+                    StatusText.Text = Loc.T("L.StatusRepairError");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error,
-                        $"修复未正常完成（退出码 {result.ExitCode}），请展开运行日志查看详情。");
+                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.RepairErrorBanner", result.ExitCode));
                 }
 
                 break;
         }
     }
 
+    private static string RunPostRepairCleanup(RepairCleanupContext context, VerifyReport report)
+    {
+        var toDelete = new List<string>();
+
+        if (context.DeleteBackups)
+        {
+            toDelete.AddRange(CleanupService.FindNewBackups(
+                context.Directory,
+                report.Files.Select(f => f.Name),
+                context.ExistingBackups));
+        }
+
+        if (context.DeleteVolumes)
+        {
+            toDelete.AddRange(CleanupService.FindRecoveryVolumes(context.Par2Path));
+        }
+
+        var distinct = toDelete.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (distinct.Count == 0)
+        {
+            return "";
+        }
+
+        var (deleted, failed) = CleanupService.DeleteFiles(distinct, context.UseRecycleBin);
+        if (deleted == 0 && failed == 0)
+        {
+            return "";
+        }
+
+        var key = (deleted > 0, failed > 0, context.UseRecycleBin) switch
+        {
+            (_, true, true) => "L.CleanupDoneRecycledFailed",
+            (_, true, false) => "L.CleanupDoneFailed",
+            (_, false, true) => "L.CleanupDoneRecycled",
+            _ => "L.CleanupDone"
+        };
+
+        return failed > 0
+            ? Loc.T(key, deleted, failed)
+            : Loc.T(key, deleted);
+    }
+
     private void CancelButton_Click(object sender, RoutedEventArgs e)
     {
         _cts?.Cancel();
-        StatusText.Text = "正在取消…";
+        StatusText.Text = Loc.T("L.StatusCanceling");
     }
 
     private void LogToggleButton_Click(object sender, RoutedEventArgs e)
@@ -1658,7 +1977,7 @@ public partial class MainWindow : Window
         }
 
         LogPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-        LogToggleButton.Content = visible ? "收起日志 ▴" : "运行日志 ▾";
+        LogToggleButton.Content = Loc.T(visible ? "L.LogHide" : "L.LogShow");
     }
 
     // ---------- Banners / helpers ----------
@@ -1670,7 +1989,7 @@ public partial class MainWindow : Window
             return true;
         }
 
-        ShowBanner(banner, text, BannerKind.Error, "未找到后端程序 backend\\par2.exe，请重新安装或检查程序文件。");
+        ShowBanner(banner, text, BannerKind.Error, Loc.T("L.ErrBackendMissing"));
         return false;
     }
 

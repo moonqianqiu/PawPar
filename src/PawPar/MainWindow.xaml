@@ -8,6 +8,7 @@
         Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
         AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver" DragLeave="Window_DragLeave"
+        PreviewKeyDown="Window_PreviewKeyDown"
         SourceInitialized="Window_SourceInitialized" Loaded="Window_Loaded" Closing="Window_Closing">
 
     <Grid>
@@ -25,44 +26,46 @@
                     <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="PawPar" FontSize="20" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <TextBlock Text="PAR2 恢复工具" FontSize="11"
+                        <TextBlock Text="{DynamicResource L.AppSubtitle}" FontSize="11"
                                    Foreground="{DynamicResource TextSecondaryBrush}"/>
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Margin="14,10,14,14">
-                    <TextBlock Text="外观" Style="{StaticResource FieldLabelStyle}"/>
-                    <ComboBox x:Name="ThemeCombo" Margin="0,0,0,12" SelectionChanged="ThemeCombo_SelectionChanged">
-                        <ComboBoxItem Content="跟随系统"/>
-                        <ComboBoxItem Content="浅色"/>
-                        <ComboBoxItem Content="深色"/>
-                    </ComboBox>
+                <StackPanel DockPanel.Dock="Bottom" Margin="18,10,14,14">
                     <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,10"/>
                     <TextBlock x:Name="BackendInfoText" Style="{StaticResource HintTextStyle}"
-                               Text="后端：检测中…"/>
+                               Text="{DynamicResource L.BackendChecking}"/>
                 </StackPanel>
 
                 <StackPanel Margin="10,0,10,0">
-                    <TextBlock Text="任务" Style="{StaticResource FieldLabelStyle}" Margin="8,0,0,6"/>
+                    <TextBlock Text="{DynamicResource L.NavTasks}" Style="{StaticResource FieldLabelStyle}" Margin="8,0,0,6"/>
                     <RadioButton x:Name="CreateNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
                                  Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyphStyle}"/>
-                            <TextBlock Text="创建恢复卷" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource L.NavCreate}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="VerifyNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
                                  Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE73E;" Style="{StaticResource IconGlyphStyle}"/>
-                            <TextBlock Text="校验文件" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource L.NavVerify}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="RepairNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
                                  Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE90F;" Style="{StaticResource IconGlyphStyle}"/>
-                            <TextBlock Text="修复文件" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{DynamicResource L.NavRepair}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="8,8,8,8"/>
+                    <RadioButton x:Name="SettingsNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
+                                 Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource IconGlyphStyle}"/>
+                            <TextBlock Text="{DynamicResource L.NavSettings}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                 </StackPanel>
@@ -89,8 +92,8 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                        <TextBlock Text="创建恢复卷" Style="{StaticResource TitleTextStyle}"/>
-                        <TextBlock Text="选择要保护的文件或文件夹，设置冗余后生成 PAR2 恢复卷。" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                        <TextBlock Text="{DynamicResource L.NavCreate}" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="{DynamicResource L.CreateSubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
                     </StackPanel>
 
                     <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0" MinHeight="130">
@@ -104,12 +107,12 @@
 
                             <DockPanel Grid.Row="0" Margin="12,10,12,10">
                                 <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
-                                    <Button x:Name="AddFilesButton" Content="添加文件" Style="{StaticResource SecondaryButtonStyle}" Click="AddFilesButton_Click"/>
-                                    <Button x:Name="AddFolderButton" Content="添加文件夹" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="AddFolderButton_Click"/>
+                                    <Button x:Name="AddFilesButton" Content="{DynamicResource L.AddFiles}" Style="{StaticResource SecondaryButtonStyle}" Click="AddFilesButton_Click"/>
+                                    <Button x:Name="AddFolderButton" Content="{DynamicResource L.AddFolder}" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="AddFolderButton_Click"/>
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button x:Name="RemoveButton" Content="移除" Style="{StaticResource SubtleButtonStyle}" Click="RemoveButton_Click"/>
-                                    <Button x:Name="ClearButton" Content="清空" Style="{StaticResource SubtleButtonStyle}" Margin="4,0,0,0" Click="ClearButton_Click"/>
+                                    <Button x:Name="RemoveButton" Content="{DynamicResource L.Remove}" Style="{StaticResource SubtleButtonStyle}" Click="RemoveButton_Click"/>
+                                    <Button x:Name="ClearButton" Content="{DynamicResource L.Clear}" Style="{StaticResource SubtleButtonStyle}" Margin="4,0,0,0" Click="ClearButton_Click"/>
                                 </StackPanel>
                             </DockPanel>
 
@@ -122,10 +125,10 @@
                                         <ColumnDefinition Width="96"/>
                                         <ColumnDefinition Width="*"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="类型" Style="{StaticResource HintTextStyle}"/>
-                                    <TextBlock Grid.Column="1" Text="名称" Style="{StaticResource HintTextStyle}"/>
-                                    <TextBlock Grid.Column="2" Text="大小" Style="{StaticResource HintTextStyle}"/>
-                                    <TextBlock Grid.Column="3" Text="位置" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource L.ColType}" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource L.ColName}" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource L.ColSize}" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="3" Text="{DynamicResource L.ColLocation}" Style="{StaticResource HintTextStyle}"/>
                                 </Grid>
                             </Border>
 
@@ -161,7 +164,7 @@
                                             IsHitTestVisible="False" Margin="0,6,0,6">
                                     <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26"
                                                VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Opacity="0.7"/>
-                                    <TextBlock Text="将文件或文件夹拖到这里，或点击上方按钮添加" FontSize="14"
+                                    <TextBlock Text="{DynamicResource L.EmptyHint}" FontSize="14"
                                                VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
                                                Margin="10,0,0,0"/>
                                 </StackPanel>
@@ -170,7 +173,7 @@
                             <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
                                     Background="{DynamicResource SurfaceAltBrush}" CornerRadius="0,0,8,8">
                                 <TextBlock x:Name="FileSummaryText" Margin="16,7,16,7"
-                                           Text="尚未添加文件" FontSize="12"
+                                           Text="{DynamicResource L.NoFiles}" FontSize="12"
                                            Foreground="{DynamicResource TextSecondaryBrush}"
                                            TextTrimming="CharacterEllipsis"/>
                             </Border>
@@ -184,9 +187,9 @@
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
-                                <TextBlock Text="恢复选项" FontSize="15" FontWeight="SemiBold"
+                                <TextBlock Text="{DynamicResource L.RecoveryOptions}" FontSize="15" FontWeight="SemiBold"
                                            Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                <ToggleButton x:Name="AdvancedToggle" Grid.Column="1" Content="高级选项"
+                                <ToggleButton x:Name="AdvancedToggle" Grid.Column="1" Content="{DynamicResource L.AdvancedOptions}"
                                               Style="{StaticResource DisclosureToggleStyle}"
                                               Checked="AdvancedToggle_Changed" Unchecked="AdvancedToggle_Changed"/>
                             </Grid>
@@ -208,11 +211,11 @@
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="*"/>
                                             </Grid.ColumnDefinitions>
-                                            <RadioButton x:Name="PercentModeRadio" Grid.Column="0" Content="按冗余率 (%)"
+                                            <RadioButton x:Name="PercentModeRadio" Grid.Column="0" Content="{DynamicResource L.PercentMode}"
                                                          GroupName="RecoveryMode" Style="{StaticResource SegmentRadioStyle}"
                                                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                                          IsChecked="True" Checked="RecoveryMode_Changed"/>
-                                            <RadioButton x:Name="BlockModeRadio" Grid.Column="1" Content="按恢复块数"
+                                            <RadioButton x:Name="BlockModeRadio" Grid.Column="1" Content="{DynamicResource L.BlockMode}"
                                                          GroupName="RecoveryMode" Style="{StaticResource SegmentRadioStyle}"
                                                          HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                                          Margin="2,0,0,0" Checked="RecoveryMode_Changed"/>
@@ -243,8 +246,8 @@
                                                 Margin="0,10,0,0" Visibility="Collapsed">
                                         <TextBox x:Name="RecoveryBlocksBox" MaxLength="6" Width="110" MinHeight="36"
                                                  TextChanged="RecoveryBlocksBox_TextChanged"
-                                                 ToolTip="直接指定要生成的恢复块数量（par2 -c）"/>
-                                        <TextBlock Text="个恢复块" VerticalAlignment="Center" Margin="10,0,0,0"
+                                                 ToolTip="{DynamicResource L.TipBlocksBox}"/>
+                                        <TextBlock Text="{DynamicResource L.BlocksUnit}" VerticalAlignment="Center" Margin="10,0,0,0"
                                                    Style="{StaticResource HintTextStyle}"/>
                                     </StackPanel>
 
@@ -254,7 +257,7 @@
 
                                 <!-- Right: output path + block options -->
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="输出 PAR2 文件" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBlock Text="{DynamicResource L.OutputPar2}" Style="{StaticResource FieldLabelStyle}"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
@@ -262,18 +265,18 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="OutputPathBox" Grid.Column="0" MinHeight="36"
                                                  TextChanged="OutputPathBox_TextChanged"/>
-                                        <Button x:Name="BrowseOutputButton" Grid.Column="1" Content="浏览…"
+                                        <Button x:Name="BrowseOutputButton" Grid.Column="1" Content="{DynamicResource L.Browse}"
                                                 Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
                                                 MinHeight="36" Click="BrowseOutputButton_Click"/>
                                     </Grid>
 
                                     <WrapPanel Margin="0,12,0,0">
                                         <StackPanel Width="130" Margin="0,0,10,0">
-                                            <TextBlock Text="块大小" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBlock Text="{DynamicResource L.BlockSize}" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox x:Name="BlockSizeCombo" MinHeight="36" HorizontalAlignment="Stretch"
                                                       SelectionChanged="EstimateOption_Changed"
-                                                      ToolTip="自动：按文件大小选择块大小">
-                                                <ComboBoxItem Content="自动"/>
+                                                      ToolTip="{DynamicResource L.TipBlockSize}">
+                                                <ComboBoxItem Content="{DynamicResource L.Auto}"/>
                                                 <ComboBoxItem Content="4 KB"/>
                                                 <ComboBoxItem Content="16 KB"/>
                                                 <ComboBoxItem Content="64 KB"/>
@@ -284,20 +287,20 @@
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel Width="150" Margin="0,0,10,0">
-                                            <TextBlock Text="恢复卷大小方案" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBlock Text="{DynamicResource L.Sizing}" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox x:Name="SizingCombo" MinHeight="36" HorizontalAlignment="Stretch"
                                                       SelectionChanged="SizingCombo_SelectionChanged"
-                                                      ToolTip="可变：par2 默认；统一大小：-u；限制大小：-l">
-                                                <ComboBoxItem Content="可变（默认）"/>
-                                                <ComboBoxItem Content="统一 (-u)"/>
-                                                <ComboBoxItem Content="限制 (-l)"/>
+                                                      ToolTip="{DynamicResource L.TipSizing}">
+                                                <ComboBoxItem Content="{DynamicResource L.SizingVariable}"/>
+                                                <ComboBoxItem Content="{DynamicResource L.SizingUniform}"/>
+                                                <ComboBoxItem Content="{DynamicResource L.SizingLimited}"/>
                                             </ComboBox>
                                         </StackPanel>
                                         <StackPanel Width="112">
-                                            <TextBlock Text="恢复文件数" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBlock Text="{DynamicResource L.RecoveryFiles}" Style="{StaticResource FieldLabelStyle}"/>
                                             <TextBox x:Name="RecoveryFilesBox" MaxLength="2" MinHeight="36"
                                                      TextChanged="EstimateOption_Changed"
-                                                     ToolTip="可选，留空由 par2 自动决定，取值范围 1–31"/>
+                                                     ToolTip="{DynamicResource L.TipRecoveryFiles}"/>
                                         </StackPanel>
                                     </WrapPanel>
                                 </StackPanel>
@@ -311,30 +314,30 @@
                                     <ColumnDefinition Width="*"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0" Margin="0,0,16,0">
-                                    <TextBlock Text="内存上限 (MB)" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBlock Text="{DynamicResource L.MemoryLimit}" Style="{StaticResource FieldLabelStyle}"/>
                                     <TextBox x:Name="MemoryBox" MaxLength="5" MinHeight="34"
-                                             ToolTip="留空使用后端默认值（par2 -m）"/>
+                                             ToolTip="{DynamicResource L.TipMemory}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                                    <TextBlock Text="线程数" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBlock Text="{DynamicResource L.Threads}" Style="{StaticResource FieldLabelStyle}"/>
                                     <TextBox x:Name="ThreadsBox" MaxLength="3" MinHeight="34"
-                                             ToolTip="留空自动（par2 -t）"/>
+                                             ToolTip="{DynamicResource L.TipThreads}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Margin="0,0,16,0">
-                                    <TextBlock Text="并行哈希文件数" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBlock Text="{DynamicResource L.HashThreads}" Style="{StaticResource FieldLabelStyle}"/>
                                     <TextBox x:Name="HashThreadsBox" MaxLength="3" MinHeight="34"
-                                             ToolTip="留空自动（par2 -T）"/>
+                                             ToolTip="{DynamicResource L.TipHashThreads}"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="3">
-                                    <TextBlock Text="基准目录（可选）" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBlock Text="{DynamicResource L.BaseDir}" Style="{StaticResource FieldLabelStyle}"/>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <TextBox x:Name="BaseDirBox" Grid.Column="0" MinHeight="34"
-                                                 ToolTip="留空则自动使用源文件的公共根目录（par2 -B）"/>
-                                        <Button x:Name="BrowseBaseDirButton" Grid.Column="1" Content="浏览…"
+                                                 ToolTip="{DynamicResource L.TipBaseDir}"/>
+                                        <Button x:Name="BrowseBaseDirButton" Grid.Column="1" Content="{DynamicResource L.Browse}"
                                                 Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0"
                                                 MinHeight="34" Click="BrowseBaseDirButton_Click"/>
                                     </Grid>
@@ -349,11 +352,11 @@
                     </Border>
 
                     <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button x:Name="OpenOutputFolderButton" Content="打开输出位置" Style="{StaticResource SecondaryButtonStyle}"
+                        <Button x:Name="OpenOutputFolderButton" Content="{DynamicResource L.OpenOutput}" Style="{StaticResource SecondaryButtonStyle}"
                                 Margin="0,0,10,0" IsEnabled="False" Click="OpenOutputFolderButton_Click"/>
-                        <Button x:Name="VerifyCreatedButton" Content="校验刚创建的恢复卷" Style="{StaticResource SecondaryButtonStyle}"
+                        <Button x:Name="VerifyCreatedButton" Content="{DynamicResource L.VerifyCreated}" Style="{StaticResource SecondaryButtonStyle}"
                                 Margin="0,0,10,0" Visibility="Collapsed" Click="VerifyCreatedButton_Click"/>
-                        <Button x:Name="CreateStartButton" Content="创建恢复卷" Style="{StaticResource PrimaryButtonStyle}"
+                        <Button x:Name="CreateStartButton" Content="{DynamicResource L.NavCreate}" Style="{StaticResource PrimaryButtonStyle}"
                                 MinWidth="120" Click="CreateStartButton_Click"/>
                     </StackPanel>
                 </Grid>
@@ -369,24 +372,24 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                        <TextBlock Text="校验文件" Style="{StaticResource TitleTextStyle}"/>
-                        <TextBlock Text="使用已有的 .par2 恢复卷检查源文件是否完好。" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                        <TextBlock Text="{DynamicResource L.NavVerify}" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="{DynamicResource L.VerifySubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
                     </StackPanel>
 
                     <Border Grid.Row="1" Style="{StaticResource CardStyle}">
                         <StackPanel>
-                            <TextBlock Text="PAR2 文件" Style="{StaticResource FieldLabelStyle}"/>
+                            <TextBlock Text="{DynamicResource L.Par2File}" Style="{StaticResource FieldLabelStyle}"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBox x:Name="VerifyPathBox" MinHeight="34" Grid.Column="0" TextChanged="VerifyTarget_TextChanged"/>
-                                <Button x:Name="VerifyBrowseButton" Content="浏览…" Grid.Column="1"
+                                <Button x:Name="VerifyBrowseButton" Content="{DynamicResource L.Browse}" Grid.Column="1"
                                         Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="VerifyBrowseButton_Click"/>
                             </Grid>
                             <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
-                                       Text="提示：可以直接把 .par2 文件（或包含它的文件夹）拖到窗口中。校验只会读取文件，不会改动任何数据。"/>
+                                       Text="{DynamicResource L.VerifyHint}"/>
                         </StackPanel>
                     </Border>
 
@@ -398,9 +401,9 @@
                     <controls:VerifyResultView x:Name="VerifyResultView" Grid.Row="3" Margin="0,12,0,0"/>
 
                     <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button x:Name="VerifyRepairNowButton" Content="立即修复" Style="{StaticResource SecondaryButtonStyle}"
+                        <Button x:Name="VerifyRepairNowButton" Content="{DynamicResource L.RepairNow}" Style="{StaticResource SecondaryButtonStyle}"
                                 Margin="0,0,10,0" Visibility="Collapsed" Click="VerifyRepairNowButton_Click"/>
-                        <Button x:Name="VerifyStartButton" Content="开始校验" Style="{StaticResource PrimaryButtonStyle}"
+                        <Button x:Name="VerifyStartButton" Content="{DynamicResource L.VerifyStart}" Style="{StaticResource PrimaryButtonStyle}"
                                 MinWidth="120" Click="VerifyStartButton_Click"/>
                     </StackPanel>
                 </Grid>
@@ -416,24 +419,24 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                        <TextBlock Text="修复文件" Style="{StaticResource TitleTextStyle}"/>
-                        <TextBlock Text="依据 .par2 恢复卷重建损坏或缺失的文件，修复结果会写回原位置。" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                        <TextBlock Text="{DynamicResource L.NavRepair}" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="{DynamicResource L.RepairSubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
                     </StackPanel>
 
                     <Border Grid.Row="1" Style="{StaticResource CardStyle}">
                         <StackPanel>
-                            <TextBlock Text="PAR2 文件" Style="{StaticResource FieldLabelStyle}"/>
+                            <TextBlock Text="{DynamicResource L.Par2File}" Style="{StaticResource FieldLabelStyle}"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <TextBox x:Name="RepairPathBox" MinHeight="34" Grid.Column="0" TextChanged="RepairTarget_TextChanged"/>
-                                <Button x:Name="RepairBrowseButton" Content="浏览…" Grid.Column="1"
+                                <Button x:Name="RepairBrowseButton" Content="{DynamicResource L.Browse}" Grid.Column="1"
                                         Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="RepairBrowseButton_Click"/>
                             </Grid>
                             <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
-                                       Text="提示：可以把 .par2 文件（或包含它的文件夹）拖到窗口中。修复会还原损坏的源文件，原文件会被改名为 .1 等备份保留。"/>
+                                       Text="{DynamicResource L.RepairHint}"/>
                         </StackPanel>
                     </Border>
 
@@ -445,9 +448,158 @@
                     <controls:VerifyResultView x:Name="RepairResultView" Grid.Row="3" Margin="0,12,0,0"/>
 
                     <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button x:Name="RepairStartButton" Content="开始修复" Style="{StaticResource PrimaryButtonStyle}"
+                        <Button x:Name="RepairStartButton" Content="{DynamicResource L.RepairStart}" Style="{StaticResource PrimaryButtonStyle}"
                                 MinWidth="120" Click="RepairStartButton_Click"/>
                     </StackPanel>
+                </Grid>
+
+                <!-- ===== Settings panel ===== -->
+                <Grid x:Name="SettingsPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Text="{DynamicResource L.SettingsTitle}" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="{DynamicResource L.SettingsSubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,6,0">
+                            <!-- Appearance & language -->
+                            <Border Style="{StaticResource CardStyle}" Padding="18,14" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource L.SectionAppearance}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="220"/>
+                                            <ColumnDefinition Width="18"/>
+                                            <ColumnDefinition Width="220"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{DynamicResource L.Theme}" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="ThemeCombo" MinHeight="36" HorizontalAlignment="Stretch"
+                                                      SelectionChanged="ThemeCombo_SelectionChanged">
+                                                <ComboBoxItem Content="{DynamicResource L.ThemeSystem}"/>
+                                                <ComboBoxItem Content="{DynamicResource L.ThemeLight}"/>
+                                                <ComboBoxItem Content="{DynamicResource L.ThemeDark}"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="{DynamicResource L.Language}" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="LanguageCombo" MinHeight="36" HorizontalAlignment="Stretch"
+                                                      SelectionChanged="LanguageCombo_SelectionChanged">
+                                                <ComboBoxItem Content="{DynamicResource L.LangChinese}"/>
+                                                <ComboBoxItem Content="{DynamicResource L.LangEnglish}"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Default create options -->
+                            <Border Style="{StaticResource CardStyle}" Padding="18,14" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource L.SectionDefaults}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="170"/>
+                                            <ColumnDefinition Width="16"/>
+                                            <ColumnDefinition Width="170"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="{DynamicResource L.DefaultRedundancy}" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="DefaultRedundancyBox" MaxLength="3" MinHeight="36"
+                                                     TextChanged="SettingsDefaults_Changed"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="{DynamicResource L.DefaultBlockSize}" Style="{StaticResource FieldLabelStyle}"/>
+                                            <ComboBox x:Name="DefaultBlockSizeCombo" MinHeight="36" HorizontalAlignment="Stretch"
+                                                      SelectionChanged="SettingsDefaults_Changed">
+                                                <ComboBoxItem Content="{DynamicResource L.Auto}"/>
+                                                <ComboBoxItem Content="4 KB"/>
+                                                <ComboBoxItem Content="16 KB"/>
+                                                <ComboBoxItem Content="64 KB"/>
+                                                <ComboBoxItem Content="256 KB"/>
+                                                <ComboBoxItem Content="1 MB"/>
+                                                <ComboBoxItem Content="4 MB"/>
+                                                <ComboBoxItem Content="16 MB"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="{DynamicResource L.DefaultRecoveryFiles}" Style="{StaticResource FieldLabelStyle}"/>
+                                            <TextBox x:Name="DefaultRecoveryFilesBox" MaxLength="2" MinHeight="36"
+                                                     ToolTip="{DynamicResource L.DefaultRecoveryFilesTip}"
+                                                     TextChanged="SettingsDefaults_Changed"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock Text="{DynamicResource L.DefaultsHint}" Style="{StaticResource HintTextStyle}" Margin="0,10,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Post-repair cleanup -->
+                            <Border Style="{StaticResource CardStyle}" Padding="18,14" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource L.SectionCleanup}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="{DynamicResource L.CleanupHint}" Style="{StaticResource HintTextStyle}" Margin="0,6,0,0"/>
+                                    <CheckBox x:Name="CleanupBackupsCheck" Content="{DynamicResource L.CleanupBackups}"
+                                              Margin="0,12,0,0" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed"/>
+                                    <TextBlock Text="{DynamicResource L.CleanupBackupsDesc}" Style="{StaticResource HintTextStyle}"
+                                               Margin="24,3,0,0"/>
+                                    <CheckBox x:Name="CleanupVolumesCheck" Content="{DynamicResource L.CleanupVolumes}"
+                                              Margin="0,10,0,0" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed"/>
+                                    <TextBlock Text="{DynamicResource L.CleanupVolumesDesc}" Style="{StaticResource HintTextStyle}"
+                                               Margin="24,3,0,0"/>
+                                    <CheckBox x:Name="CleanupRecycleCheck" Content="{DynamicResource L.CleanupRecycle}"
+                                              Margin="0,10,0,0" Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed"/>
+                                    <TextBlock Text="{DynamicResource L.CleanupRecycleDesc}" Style="{StaticResource HintTextStyle}"
+                                               Margin="24,3,0,0"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Keyboard shortcuts -->
+                            <Border Style="{StaticResource CardStyle}" Padding="18,14" Margin="0,0,0,4">
+                                <StackPanel>
+                                    <TextBlock Text="{DynamicResource L.SectionShortcuts}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <Grid Margin="0,12,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="180"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Ctrl+O" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{DynamicResource L.KeyChooseFile}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Ctrl+Shift+O" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{DynamicResource L.KeyAddFolder}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Delete" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{DynamicResource L.KeyDelete}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Ctrl+1 / 2 / 3 / 4" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{DynamicResource L.KeySwitchPages}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Text="F5" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{DynamicResource L.KeyStartTask}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" Margin="0,0,0,7"/>
+                                        <TextBlock Grid.Row="5" Grid.Column="0" Text="Esc" FontFamily="Cascadia Mono, Consolas" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{DynamicResource L.KeyCancelTask}" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Grid>
 
@@ -463,16 +615,16 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock x:Name="StatusText" Grid.Column="0" Text="就绪" FontSize="12"
+                        <TextBlock x:Name="StatusText" Grid.Column="0" Text="{DynamicResource L.StatusReady}" FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
                                    MaxWidth="180" TextTrimming="CharacterEllipsis"/>
                         <ProgressBar x:Name="TaskProgress" Grid.Column="1" Height="6" Margin="12,0,0,0"
                                      VerticalAlignment="Center" Minimum="0" Maximum="100" Value="0"/>
                         <TextBlock x:Name="PercentText" Grid.Column="2" Width="44" TextAlignment="Right" FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="10,0"/>
-                        <Button x:Name="CancelButton" Grid.Column="3" Content="取消" Style="{StaticResource SecondaryButtonStyle}"
+                        <Button x:Name="CancelButton" Grid.Column="3" Content="{DynamicResource L.Cancel}" Style="{StaticResource SecondaryButtonStyle}"
                                 Margin="8,0,0,0" Visibility="Collapsed" Click="CancelButton_Click"/>
-                        <Button x:Name="LogToggleButton" Grid.Column="4" Content="运行日志 ▾"
+                        <Button x:Name="LogToggleButton" Grid.Column="4" Content="{DynamicResource L.LogShow}"
                                 Style="{StaticResource SubtleButtonStyle}" Margin="8,0,0,0"
                                 Click="LogToggleButton_Click"/>
                     </Grid>
@@ -483,7 +635,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
-                            <Button x:Name="CopyLogButton" Grid.Row="0" Content="复制日志" Style="{StaticResource SubtleButtonStyle}"
+                            <Button x:Name="CopyLogButton" Grid.Row="0" Content="{DynamicResource L.CopyLog}" Style="{StaticResource SubtleButtonStyle}"
                                     HorizontalAlignment="Right" Margin="0,0,0,3" Click="CopyLogButton_Click"/>
                             <TextBox x:Name="LogTextBox" Grid.Row="1" Height="120" IsReadOnly="True"
                                      TextWrapping="NoWrap" AcceptsReturn="True"
@@ -506,7 +658,7 @@
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <TextBlock Text="&#xE896;" Style="{StaticResource IconGlyphStyle}" FontSize="46"
                            Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
-                <TextBlock x:Name="DragOverlayText" Text="松开以添加文件或文件夹" FontSize="20"
+                <TextBlock x:Name="DragOverlayText" Text="{DynamicResource L.DragCreate}" FontSize="20"
                            FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"
                            Margin="0,12,0,0" HorizontalAlignment="Center"/>
             </StackPanel>

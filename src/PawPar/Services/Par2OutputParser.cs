@@ -18,15 +18,15 @@ public static class Par2OutputParser
 
     private static readonly Dictionary<string, string> PhaseNames = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Loading"] = "加载恢复数据",
-        ["Processing"] = "计算校验块",
-        ["Scanning"] = "扫描文件",
-        ["Constructing"] = "构建恢复矩阵",
-        ["Solving"] = "求解方程",
-        ["Repairing"] = "修复数据",
-        ["Writing"] = "写入数据",
-        ["Hashing"] = "计算哈希",
-        ["Creating"] = "创建恢复卷"
+        ["Loading"] = "L.PhaseLoading",
+        ["Processing"] = "L.PhaseProcessing",
+        ["Scanning"] = "L.PhaseScanning",
+        ["Constructing"] = "L.PhaseConstructing",
+        ["Solving"] = "L.PhaseSolving",
+        ["Repairing"] = "L.PhaseRepairing",
+        ["Writing"] = "L.PhaseWriting",
+        ["Hashing"] = "L.PhaseHashing",
+        ["Creating"] = "L.PhaseCreating"
     };
 
     public static Par2Progress? TryParse(string line)
@@ -46,48 +46,48 @@ public static class Par2OutputParser
         if (done.Success)
         {
             var phase = done.Groups["phase"].Value.Trim();
-            return new Par2Progress(MapPhase(phase) + "（完成）", null);
+            return new Par2Progress(MapPhase(phase) + Loc.T("L.PhaseDoneSuffix"), null);
         }
 
         var trimmed = line.Trim();
         if (StartsWith(trimmed, "Computing Reed Solomon matrix"))
         {
-            return new Par2Progress("计算 Reed-Solomon 矩阵", null);
+            return new Par2Progress(Loc.T("L.PhaseMatrix"), null);
         }
 
         if (StartsWith(trimmed, "Writing recovery packets"))
         {
-            return new Par2Progress("写入恢复数据", null);
+            return new Par2Progress(Loc.T("L.PhaseWriteRecovery"), null);
         }
 
         if (StartsWith(trimmed, "Writing verification packets"))
         {
-            return new Par2Progress("写入校验数据", null);
+            return new Par2Progress(Loc.T("L.PhaseWriteVerification"), null);
         }
 
         if (StartsWith(trimmed, "Writing recovered data"))
         {
-            return new Par2Progress("写入修复后的数据", null);
+            return new Par2Progress(Loc.T("L.PhaseWriteRecovered"), null);
         }
 
         if (StartsWith(trimmed, "Verifying source files"))
         {
-            return new Par2Progress("校验源文件", null);
+            return new Par2Progress(Loc.T("L.PhaseVerifyingSource"), null);
         }
 
         if (StartsWith(trimmed, "Verifying repaired files"))
         {
-            return new Par2Progress("校验修复后的文件", null);
+            return new Par2Progress(Loc.T("L.PhaseVerifyingRepaired"), null);
         }
 
         if (StartsWith(trimmed, "Scanning extra files"))
         {
-            return new Par2Progress("扫描额外文件", null);
+            return new Par2Progress(Loc.T("L.PhaseScanningExtra"), null);
         }
 
         if (StartsWith(trimmed, "Opening:"))
         {
-            return new Par2Progress("读取文件", null);
+            return new Par2Progress(Loc.T("L.PhaseOpening"), null);
         }
 
         return null;
@@ -97,7 +97,7 @@ public static class Par2OutputParser
         text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 
     private static string MapPhase(string phase) =>
-        PhaseNames.TryGetValue(phase.Trim(), out var name) ? name : phase;
+        PhaseNames.TryGetValue(phase.Trim(), out var key) ? Loc.T(key) : phase;
 
     // ---------- Verify / repair report parsing ----------
 
@@ -190,7 +190,8 @@ public static class Par2OutputParser
             {
                 var entry = GetOrAdd(match.Groups["name"].Value);
                 entry.Status = VerifyFileStatus.Ok;
-                entry.Detail = "全部数据块正确";
+                entry.DetailKey = "L.DetailOk";
+                entry.DetailArgs = [];
                 if (entry.BlocksTotal > 0)
                 {
                     entry.BlocksFound = entry.BlocksTotal;
@@ -209,7 +210,8 @@ public static class Par2OutputParser
                     entry.Status = VerifyFileStatus.Damaged;
                     entry.BlocksFound = found;
                     entry.BlocksTotal = total;
-                    entry.Detail = $"找到 {found} / {total} 个数据块（缺少 {total - found} 个）";
+                    entry.DetailKey = "L.DetailDamaged";
+                    entry.DetailArgs = [found, total, total - found];
                 }
 
                 continue;
@@ -221,7 +223,8 @@ public static class Par2OutputParser
                 var entry = GetOrAdd(match.Groups["name"].Value);
                 entry.Status = VerifyFileStatus.Missing;
                 entry.BlocksFound = 0;
-                entry.Detail = "未找到文件";
+                entry.DetailKey = "L.DetailMissing";
+                entry.DetailArgs = [];
                 continue;
             }
 
@@ -232,7 +235,8 @@ public static class Par2OutputParser
                 if (entry.Status == VerifyFileStatus.Unknown)
                 {
                     entry.Status = VerifyFileStatus.Renamed;
-                    entry.Detail = "匹配到文件：" + match.Groups["other"].Value;
+                    entry.DetailKey = "L.DetailRenamed";
+                    entry.DetailArgs = [match.Groups["other"].Value];
                 }
 
                 continue;

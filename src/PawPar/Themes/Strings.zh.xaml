@@ -1,0 +1,227 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <!-- Sidebar -->
+    <sys:String x:Key="L.AppSubtitle">PAR2 恢复工具</sys:String>
+    <sys:String x:Key="L.NavTasks">任务</sys:String>
+    <sys:String x:Key="L.NavCreate">创建恢复卷</sys:String>
+    <sys:String x:Key="L.NavVerify">校验文件</sys:String>
+    <sys:String x:Key="L.NavRepair">修复文件</sys:String>
+    <sys:String x:Key="L.NavSettings">设置</sys:String>
+    <sys:String x:Key="L.BackendChecking">后端：检测中…</sys:String>
+    <sys:String x:Key="L.BackendMissing">后端：未找到 backend\par2.exe</sys:String>
+    <sys:String x:Key="L.BackendPrefix">后端：</sys:String>
+
+    <!-- Create page -->
+    <sys:String x:Key="L.CreateTitle">创建恢复卷</sys:String>
+    <sys:String x:Key="L.CreateSubtitle">选择要保护的文件或文件夹，设置冗余后生成 PAR2 恢复卷。</sys:String>
+    <sys:String x:Key="L.AddFiles">添加文件</sys:String>
+    <sys:String x:Key="L.AddFolder">添加文件夹</sys:String>
+    <sys:String x:Key="L.Remove">移除</sys:String>
+    <sys:String x:Key="L.Clear">清空</sys:String>
+    <sys:String x:Key="L.ColType">类型</sys:String>
+    <sys:String x:Key="L.ColName">名称</sys:String>
+    <sys:String x:Key="L.ColSize">大小</sys:String>
+    <sys:String x:Key="L.ColLocation">位置</sys:String>
+    <sys:String x:Key="L.EmptyHint">将文件或文件夹拖到这里，或点击上方按钮添加</sys:String>
+    <sys:String x:Key="L.NoFiles">尚未添加文件</sys:String>
+    <sys:String x:Key="L.SummaryFormat">已添加 {0} 项 · 共 {1} 个文件 · 总计 {2} · 最大文件 {3}</sys:String>
+    <sys:String x:Key="L.TypeFolder">文件夹</sys:String>
+    <sys:String x:Key="L.TypeFile">文件</sys:String>
+    <sys:String x:Key="L.RecoveryOptions">恢复选项</sys:String>
+    <sys:String x:Key="L.AdvancedOptions">高级选项</sys:String>
+    <sys:String x:Key="L.PercentMode">按冗余率 (%)</sys:String>
+    <sys:String x:Key="L.BlockMode">按恢复块数</sys:String>
+    <sys:String x:Key="L.BlocksUnit">个恢复块</sys:String>
+    <sys:String x:Key="L.TipBlocksBox">直接指定要生成的恢复块数量（par2 -c）</sys:String>
+    <sys:String x:Key="L.OutputPar2">输出 PAR2 文件</sys:String>
+    <sys:String x:Key="L.Browse">浏览…</sys:String>
+    <sys:String x:Key="L.BlockSize">块大小</sys:String>
+    <sys:String x:Key="L.Auto">自动</sys:String>
+    <sys:String x:Key="L.TipBlockSize">自动：按文件大小选择块大小</sys:String>
+    <sys:String x:Key="L.Sizing">恢复卷大小方案</sys:String>
+    <sys:String x:Key="L.SizingVariable">可变（默认）</sys:String>
+    <sys:String x:Key="L.SizingUniform">统一 (-u)</sys:String>
+    <sys:String x:Key="L.SizingLimited">限制 (-l)</sys:String>
+    <sys:String x:Key="L.TipSizing">可变：par2 默认；统一大小：-u；限制大小：-l</sys:String>
+    <sys:String x:Key="L.RecoveryFiles">恢复文件数</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">可选，留空由 par2 自动决定，取值范围 1–31</sys:String>
+    <sys:String x:Key="L.MemoryLimit">内存上限 (MB)</sys:String>
+    <sys:String x:Key="L.TipMemory">留空使用后端默认值（par2 -m）</sys:String>
+    <sys:String x:Key="L.Threads">线程数</sys:String>
+    <sys:String x:Key="L.TipThreads">留空自动（par2 -t）</sys:String>
+    <sys:String x:Key="L.HashThreads">并行哈希文件数</sys:String>
+    <sys:String x:Key="L.TipHashThreads">留空自动（par2 -T）</sys:String>
+    <sys:String x:Key="L.BaseDir">基准目录（可选）</sys:String>
+    <sys:String x:Key="L.TipBaseDir">留空则自动使用源文件的公共根目录（par2 -B）</sys:String>
+    <sys:String x:Key="L.OpenOutput">打开输出位置</sys:String>
+    <sys:String x:Key="L.VerifyCreated">校验刚创建的恢复卷</sys:String>
+    <sys:String x:Key="L.CreateStart">创建恢复卷</sys:String>
+    <sys:String x:Key="L.EstimateEmpty">添加文件后在这里显示源块、恢复块与恢复数据大小预估。</sys:String>
+    <sys:String x:Key="L.EstimateInvalidRedundancy">预估：请检查冗余率（1–100 的整数）。</sys:String>
+    <sys:String x:Key="L.EstimateInvalidBlocks">预估：请检查恢复块数（1–65535 的整数）。</sys:String>
+    <sys:String x:Key="L.VolumeLimited">卷大小受限 (-l)</sys:String>
+    <sys:String x:Key="L.VolumeCount">恢复卷 {0} 个（约 {1} / 个）</sys:String>
+    <sys:String x:Key="L.VolumeAuto">卷数自动</sys:String>
+    <sys:String x:Key="L.EstimateFormat">源块约 {0} 个（{1}）· 恢复块约 {2} 个 · 恢复数据约 {3} · {4}</sys:String>
+
+    <!-- Verify / repair pages -->
+    <sys:String x:Key="L.VerifyTitle">校验文件</sys:String>
+    <sys:String x:Key="L.VerifySubtitle">使用已有的 .par2 恢复卷检查源文件是否完好。</sys:String>
+    <sys:String x:Key="L.Par2File">PAR2 文件</sys:String>
+    <sys:String x:Key="L.VerifyHint">提示：可以直接把 .par2 文件（或包含它的文件夹）拖到窗口中。校验只会读取文件，不会改动任何数据。</sys:String>
+    <sys:String x:Key="L.RepairTitle">修复文件</sys:String>
+    <sys:String x:Key="L.RepairSubtitle">依据 .par2 恢复卷重建损坏或缺失的文件，修复结果会写回原位置。</sys:String>
+    <sys:String x:Key="L.RepairHint">提示：可以把 .par2 文件（或包含它的文件夹）拖到窗口中。修复会还原损坏的源文件，原文件会被改名为 .1 等备份保留。</sys:String>
+    <sys:String x:Key="L.RepairNow">立即修复</sys:String>
+    <sys:String x:Key="L.VerifyStart">开始校验</sys:String>
+    <sys:String x:Key="L.RepairStart">开始修复</sys:String>
+
+    <!-- Status bar / log -->
+    <sys:String x:Key="L.StatusReady">就绪</sys:String>
+    <sys:String x:Key="L.Cancel">取消</sys:String>
+    <sys:String x:Key="L.LogShow">运行日志 ▾</sys:String>
+    <sys:String x:Key="L.LogHide">收起日志 ▴</sys:String>
+    <sys:String x:Key="L.CopyLog">复制日志</sys:String>
+
+    <!-- Settings page -->
+    <sys:String x:Key="L.SettingsTitle">设置</sys:String>
+    <sys:String x:Key="L.SettingsSubtitle">调整默认创建选项、界面语言与修复后清理行为。</sys:String>
+    <sys:String x:Key="L.SectionAppearance">外观与语言</sys:String>
+    <sys:String x:Key="L.Theme">主题</sys:String>
+    <sys:String x:Key="L.ThemeSystem">跟随系统</sys:String>
+    <sys:String x:Key="L.ThemeLight">浅色</sys:String>
+    <sys:String x:Key="L.ThemeDark">深色</sys:String>
+    <sys:String x:Key="L.Language">界面语言</sys:String>
+    <sys:String x:Key="L.LangChinese">简体中文</sys:String>
+    <sys:String x:Key="L.LangEnglish">English</sys:String>
+    <sys:String x:Key="L.SectionDefaults">默认创建选项</sys:String>
+    <sys:String x:Key="L.DefaultsHint">修改后会立即应用到创建页；之后在创建页的临时调整不会覆盖这里的默认值。</sys:String>
+    <sys:String x:Key="L.DefaultRedundancy">默认冗余率 (%)</sys:String>
+    <sys:String x:Key="L.DefaultBlockSize">默认块大小</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFiles">默认恢复文件数（可选）</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFilesTip">留空表示由 par2 自动决定，取值范围 1–31。</sys:String>
+    <sys:String x:Key="L.SectionCleanup">修复后清理</sys:String>
+    <sys:String x:Key="L.CleanupHint">仅在修复成功后执行。默认全部关闭，避免误删文件；开启「移至回收站」后可在回收站中找回。</sys:String>
+    <sys:String x:Key="L.CleanupBackups">删除 .1 备份文件</sys:String>
+    <sys:String x:Key="L.CleanupBackupsDesc">修复损坏文件时 par2 会把原文件改名为 .1 等备份保留；修复成功后删除本次产生的备份。</sys:String>
+    <sys:String x:Key="L.CleanupVolumes">删除恢复卷 (.par2)</sys:String>
+    <sys:String x:Key="L.CleanupVolumesDesc">修复成功后删除本次使用的 .par2 主文件及同名的 .vol*.par2 恢复卷。</sys:String>
+    <sys:String x:Key="L.CleanupRecycle">删除时移至回收站</sys:String>
+    <sys:String x:Key="L.CleanupRecycleDesc">关闭时直接永久删除；开启后可从回收站恢复。</sys:String>
+    <sys:String x:Key="L.SectionShortcuts">键盘快捷键</sys:String>
+    <sys:String x:Key="L.KeyChooseFile">添加文件（创建页）/ 选择 .par2（校验、修复页）</sys:String>
+    <sys:String x:Key="L.KeyAddFolder">添加文件夹（创建页）</sys:String>
+    <sys:String x:Key="L.KeyDelete">移除选中的文件项（创建页列表）</sys:String>
+    <sys:String x:Key="L.KeySwitchPages">切换到 创建 / 校验 / 修复 / 设置</sys:String>
+    <sys:String x:Key="L.KeyStartTask">开始当前页面的任务</sys:String>
+    <sys:String x:Key="L.KeyCancelTask">取消正在运行的任务</sys:String>
+
+    <!-- Verify/repair result view -->
+    <sys:String x:Key="L.ResOkFiles">完好文件</sys:String>
+    <sys:String x:Key="L.ResDamagedFiles">损坏文件</sys:String>
+    <sys:String x:Key="L.ResMissingFiles">缺失文件</sys:String>
+    <sys:String x:Key="L.ResAvailableBlocks">可用数据块</sys:String>
+    <sys:String x:Key="L.ResColStatus">状态</sys:String>
+    <sys:String x:Key="L.ResColFile">文件</sys:String>
+    <sys:String x:Key="L.ResColResult">结果</sys:String>
+    <sys:String x:Key="L.ResColDetail">详情</sys:String>
+    <sys:String x:Key="L.ResEmptyFiles">没有解析到逐文件结果，可展开运行日志查看详情。</sys:String>
+    <sys:String x:Key="L.ResBlockSummary">可用数据块 {0} / {1}（{2:0.#}%）</sys:String>
+    <sys:String x:Key="L.ResNoBlockStats">未解析到数据块统计</sys:String>
+    <sys:String x:Key="L.ResRecoveryAvailable">可用恢复块 {0}</sys:String>
+    <sys:String x:Key="L.ResRecoveryUsed">本次使用 {0}</sys:String>
+    <sys:String x:Key="L.StatusOk">完好</sys:String>
+    <sys:String x:Key="L.StatusDamaged">损坏</sys:String>
+    <sys:String x:Key="L.StatusMissing">缺失</sys:String>
+    <sys:String x:Key="L.StatusRenamed">已重命名</sys:String>
+    <sys:String x:Key="L.StatusUnknown">未知</sys:String>
+    <sys:String x:Key="L.DetailOk">全部数据块正确</sys:String>
+    <sys:String x:Key="L.DetailDamaged">找到 {0} / {1} 个数据块（缺少 {2} 个）</sys:String>
+    <sys:String x:Key="L.DetailMissing">未找到文件</sys:String>
+    <sys:String x:Key="L.DetailRenamed">匹配到文件：{0}</sys:String>
+
+    <!-- Parser progress phases -->
+    <sys:String x:Key="L.PhaseLoading">加载恢复数据</sys:String>
+    <sys:String x:Key="L.PhaseProcessing">计算校验块</sys:String>
+    <sys:String x:Key="L.PhaseScanning">扫描文件</sys:String>
+    <sys:String x:Key="L.PhaseConstructing">构建恢复矩阵</sys:String>
+    <sys:String x:Key="L.PhaseSolving">求解方程</sys:String>
+    <sys:String x:Key="L.PhaseRepairing">修复数据</sys:String>
+    <sys:String x:Key="L.PhaseWriting">写入数据</sys:String>
+    <sys:String x:Key="L.PhaseHashing">计算哈希</sys:String>
+    <sys:String x:Key="L.PhaseCreating">创建恢复卷</sys:String>
+    <sys:String x:Key="L.PhaseMatrix">计算 Reed-Solomon 矩阵</sys:String>
+    <sys:String x:Key="L.PhaseWriteRecovery">写入恢复数据</sys:String>
+    <sys:String x:Key="L.PhaseWriteVerification">写入校验数据</sys:String>
+    <sys:String x:Key="L.PhaseWriteRecovered">写入修复后的数据</sys:String>
+    <sys:String x:Key="L.PhaseVerifyingSource">校验源文件</sys:String>
+    <sys:String x:Key="L.PhaseVerifyingRepaired">校验修复后的文件</sys:String>
+    <sys:String x:Key="L.PhaseScanningExtra">扫描额外文件</sys:String>
+    <sys:String x:Key="L.PhaseOpening">读取文件</sys:String>
+    <sys:String x:Key="L.PhaseDoneSuffix">（完成）</sys:String>
+
+    <!-- Drag & drop -->
+    <sys:String x:Key="L.DragCreate">松开以添加文件或文件夹</sys:String>
+    <sys:String x:Key="L.DragVerify">松开以载入 .par2 进行校验</sys:String>
+    <sys:String x:Key="L.DragRepair">松开以载入 .par2 进行修复</sys:String>
+
+    <!-- Dialogs -->
+    <sys:String x:Key="L.DialogSelectFiles">选择要保护的文件</sys:String>
+    <sys:String x:Key="L.DialogSelectFolder">选择要保护的文件夹</sys:String>
+    <sys:String x:Key="L.DialogSavePar2">选择输出 PAR2 文件</sys:String>
+    <sys:String x:Key="L.DialogSelectBaseDir">选择基准目录</sys:String>
+    <sys:String x:Key="L.DialogSelectPar2">选择 PAR2 文件</sys:String>
+    <sys:String x:Key="L.FilterPar2">PAR2 恢复文件 (*.par2)|*.par2</sys:String>
+    <sys:String x:Key="L.FilterPar2All">PAR2 恢复文件 (*.par2)|*.par2|所有文件 (*.*)|*.*</sys:String>
+
+    <!-- Banners / validation errors -->
+    <sys:String x:Key="L.WarnNoPar2InDrop">没有在拖入的内容中找到 .par2 文件。</sys:String>
+    <sys:String x:Key="L.WarnSelectFilesFirst">请先添加要保护的文件或文件夹。</sys:String>
+    <sys:String x:Key="L.WarnEnterRedundancy">冗余率请输入 1–100 的整数。</sys:String>
+    <sys:String x:Key="L.WarnEnterBlocks">恢复块数请输入 1–65535 的整数。</sys:String>
+    <sys:String x:Key="L.WarnEnterRecoveryFiles">恢复文件数请留空，或输入 1–31 的整数。</sys:String>
+    <sys:String x:Key="L.WarnEnterOutput">请指定输出 PAR2 文件路径。</sys:String>
+    <sys:String x:Key="L.ErrInvalidOutput">输出路径无效：</sys:String>
+    <sys:String x:Key="L.ErrInvalidOutputPath">输出路径无效。</sys:String>
+    <sys:String x:Key="L.ErrCreateOutputDir">无法创建输出目录：</sys:String>
+    <sys:String x:Key="L.WarnNoUsableSource">没有可用的源文件（输出文件本身和同名的已有恢复卷不会被当作源文件）。</sys:String>
+    <sys:String x:Key="L.ErrInvalidBaseDir">基准目录无效：</sys:String>
+    <sys:String x:Key="L.ErrBaseDirNotExist">基准目录不存在：</sys:String>
+    <sys:String x:Key="L.WarnFilesOutsideBase">所选文件必须位于基准目录中：</sys:String>
+    <sys:String x:Key="L.ErrSameDrive">所选文件必须位于同一磁盘中。</sys:String>
+    <sys:String x:Key="L.ErrOptionalIntFormat">请输入 {0}–{1} 的整数，或留空自动。</sys:String>
+    <sys:String x:Key="L.WarnChoosePar2">请选择 .par2 文件。</sys:String>
+    <sys:String x:Key="L.WarnNoPar2InFolder">该文件夹中没有找到 .par2 文件。</sys:String>
+    <sys:String x:Key="L.ErrPar2NotFound">找不到指定的 .par2 文件。</sys:String>
+    <sys:String x:Key="L.ErrInvalidPath">无效的文件路径。</sys:String>
+    <sys:String x:Key="L.ErrBackendMissing">未找到后端程序 backend\par2.exe，请重新安装或检查程序文件。</sys:String>
+    <sys:String x:Key="L.ErrBackendStart">无法启动 par2 后端：</sys:String>
+    <sys:String x:Key="L.TaskCanceled">任务已取消。</sys:String>
+    <sys:String x:Key="L.StatusCanceled">已取消</sys:String>
+    <sys:String x:Key="L.StatusStartFailed">启动失败</sys:String>
+    <sys:String x:Key="L.StatusStarting">正在启动 par2…</sys:String>
+    <sys:String x:Key="L.StatusCanceling">正在取消…</sys:String>
+    <sys:String x:Key="L.StatusCreateDone">创建完成</sys:String>
+    <sys:String x:Key="L.StatusCreateFailed">创建失败</sys:String>
+    <sys:String x:Key="L.CreateDoneBanner">恢复卷创建完成：</sys:String>
+    <sys:String x:Key="L.CreateFailedBanner">创建失败（退出码 {0}），请展开运行日志查看详情。</sys:String>
+    <sys:String x:Key="L.StatusVerifyDone">校验完成</sys:String>
+    <sys:String x:Key="L.VerifyAllOk">校验完成：所有文件完好，无需修复。</sys:String>
+    <sys:String x:Key="L.StatusNeedsRepair">需要修复</sys:String>
+    <sys:String x:Key="L.VerifyNeedsRepair">校验完成：检测到文件损坏或缺失，但恢复数据足够，可以立即修复。</sys:String>
+    <sys:String x:Key="L.StatusUnrepairable">无法修复</sys:String>
+    <sys:String x:Key="L.VerifyUnrepairable">校验完成：文件损坏或缺失，且恢复数据不足，无法修复。</sys:String>
+    <sys:String x:Key="L.StatusVerifyError">校验出错</sys:String>
+    <sys:String x:Key="L.VerifyErrorBanner">校验未正常完成（退出码 {0}），请展开运行日志查看详情。</sys:String>
+    <sys:String x:Key="L.StatusRepairDone">修复完成</sys:String>
+    <sys:String x:Key="L.RepairDoneBanner">修复完成，文件已成功恢复。</sys:String>
+    <sys:String x:Key="L.RepairFailedBanner">修复失败：恢复数据不足，无法修复。</sys:String>
+    <sys:String x:Key="L.StatusRepairError">修复出错</sys:String>
+    <sys:String x:Key="L.RepairErrorBanner">修复未正常完成（退出码 {0}），请展开运行日志查看详情。</sys:String>
+    <sys:String x:Key="L.CleanupDone">已清理 {0} 个文件</sys:String>
+    <sys:String x:Key="L.CleanupDoneRecycled">已清理 {0} 个文件（已移至回收站）</sys:String>
+    <sys:String x:Key="L.CleanupDoneFailed">已清理 {0} 个文件，{1} 个未能删除</sys:String>
+    <sys:String x:Key="L.CleanupDoneRecycledFailed">已清理 {0} 个文件（已移至回收站），{1} 个未能删除</sys:String>
+</ResourceDictionary>

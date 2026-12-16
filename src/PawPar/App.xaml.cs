@@ -9,6 +9,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         var settings = SettingsService.Load();
+        Loc.Apply(settings.Language);
         ThemeManager.Apply(ParseTheme(settings.Theme));
         var window = new MainWindow(settings, e.Args);
         MainWindow = window;

@@ -1,4 +1,5 @@
 using System.IO;
+using PawPar.Services;
 
 namespace PawPar.Models;
 
@@ -24,7 +25,7 @@ public sealed class TargetEntry
 
     public string Icon => IsFolder ? "\uE8B7" : "\uE8A5";
 
-    public string TypeText => IsFolder ? "文件夹" : "文件";
+    public string TypeText => IsFolder ? Loc.T("L.TypeFolder") : Loc.T("L.TypeFile");
 
     public string SizeText
     {

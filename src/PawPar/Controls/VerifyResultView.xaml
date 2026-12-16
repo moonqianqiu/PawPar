@@ -20,28 +20,28 @@
 
             <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,8,0">
                 <StackPanel>
-                    <TextBlock Text="完好文件" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+                    <TextBlock Text="{DynamicResource L.ResOkFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="OkCountText" Text="0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource SuccessBrush}"/>
                 </StackPanel>
             </Border>
             <Border Grid.Column="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="4,0,4,0">
                 <StackPanel>
-                    <TextBlock Text="损坏文件" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+                    <TextBlock Text="{DynamicResource L.ResDamagedFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="DamagedCountText" Text="0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource WarningBrush}"/>
                 </StackPanel>
             </Border>
             <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="14,10" Margin="4,0,4,0">
                 <StackPanel>
-                    <TextBlock Text="缺失文件" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+                    <TextBlock Text="{DynamicResource L.ResMissingFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="MissingCountText" Text="0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource DangerBrush}"/>
                 </StackPanel>
             </Border>
             <Border Grid.Column="3" Style="{StaticResource CardStyle}" Padding="14,10" Margin="8,0,0,0">
                 <StackPanel>
-                    <TextBlock Text="可用数据块" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+                    <TextBlock Text="{DynamicResource L.ResAvailableBlocks}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="BlocksAvailableText" Text="0 / 0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}"/>
                 </StackPanel>
@@ -80,10 +80,10 @@
                             <ColumnDefinition Width="72"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="状态" Style="{StaticResource HintTextStyle}"/>
-                        <TextBlock Grid.Column="1" Text="文件" Style="{StaticResource HintTextStyle}"/>
-                        <TextBlock Grid.Column="2" Text="结果" Style="{StaticResource HintTextStyle}"/>
-                        <TextBlock Grid.Column="3" Text="详情" Style="{StaticResource HintTextStyle}"/>
+                        <TextBlock Grid.Column="0" Text="{DynamicResource L.ResColStatus}" Style="{StaticResource HintTextStyle}"/>
+                        <TextBlock Grid.Column="1" Text="{DynamicResource L.ResColFile}" Style="{StaticResource HintTextStyle}"/>
+                        <TextBlock Grid.Column="2" Text="{DynamicResource L.ResColResult}" Style="{StaticResource HintTextStyle}"/>
+                        <TextBlock Grid.Column="3" Text="{DynamicResource L.ResColDetail}" Style="{StaticResource HintTextStyle}"/>
                     </Grid>
                 </Border>
 
@@ -146,7 +146,7 @@
                             </DataTemplate>
                         </ListView.ItemTemplate>
                     </ListView>
-                    <TextBlock x:Name="EmptyFilesText" Text="没有解析到逐文件结果，可展开运行日志查看详情。"
+                    <TextBlock x:Name="EmptyFilesText" Text="{DynamicResource L.ResEmptyFiles}"
                                Visibility="Collapsed" Style="{StaticResource HintTextStyle}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Grid>
