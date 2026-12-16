@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private bool _initializing;
     private bool _settingOutputPath;
     private bool _outputPathEdited;
+    private bool _syncingNumbers;
     private int _mode;
     private string _lastPar2Path = "";
 
@@ -46,16 +47,22 @@ public partial class MainWindow : Window
             AppTheme.Dark => 2,
             _ => 0
         };
-        RedundancyBox.Text = Math.Clamp(_settings.Redundancy, 1, 100).ToString();
+        var initialRedundancy = Math.Clamp(_settings.Redundancy, 1, 100);
+        RedundancyBox.Text = initialRedundancy.ToString();
+        RedundancySlider.Value = initialRedundancy;
         BlockSizeCombo.SelectedIndex = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
         RecoveryFilesBox.Text = _settings.RecoveryFileCount is >= 1 and <= 31
             ? _settings.RecoveryFileCount.ToString()
             : "";
+        SizingCombo.SelectedIndex = 0;
+        PercentModeRadio.IsChecked = true;
+        BaseDirBox.TextChanged += (_, _) => UpdateEstimate();
 
         ThemeManager.EffectiveThemeChanged += ThemeManager_EffectiveThemeChanged;
 
         CreateNav.IsChecked = true;
-        UpdateEmptyState();
+        _initializing = false;
+        RefreshCreateSummary();
 
         if (initialPaths is { Length: > 0 })
         {
@@ -342,7 +349,7 @@ public partial class MainWindow : Window
             ApplyDefaultOutputPath();
         }
 
-        UpdateEmptyState();
+        RefreshCreateSummary();
     }
 
     private static long GetFolderSize(string folder)
@@ -422,6 +429,12 @@ public partial class MainWindow : Window
         }
     }
 
+    private void RefreshCreateSummary()
+    {
+        UpdateEmptyState();
+        UpdateEstimate();
+    }
+
     private void AddFilesButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
@@ -492,7 +505,7 @@ public partial class MainWindow : Window
             ApplyDefaultOutputPath();
         }
 
-        UpdateEmptyState();
+        RefreshCreateSummary();
     }
 
     private void ClearButton_Click(object sender, RoutedEventArgs e)
@@ -502,7 +515,7 @@ public partial class MainWindow : Window
         OutputPathBox.Text = "";
         _settingOutputPath = false;
         _outputPathEdited = false;
-        UpdateEmptyState();
+        RefreshCreateSummary();
     }
 
     private void OutputPathBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -510,6 +523,11 @@ public partial class MainWindow : Window
         if (!_settingOutputPath)
         {
             _outputPathEdited = true;
+        }
+
+        if (EstimateText is not null)
+        {
+            UpdateEstimate();
         }
     }
 
@@ -547,6 +565,258 @@ public partial class MainWindow : Window
         }
     }
 
+    // ---------- Create page: options & estimate ----------
+
+    private void RedundancyBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_syncingNumbers || RedundancySlider is null)
+        {
+            return;
+        }
+
+        if (int.TryParse(RedundancyBox.Text.Trim(), out var value) && value is >= 1 and <= 100)
+        {
+            if (Math.Abs(RedundancySlider.Value - value) > 0.01)
+            {
+                _syncingNumbers = true;
+                RedundancySlider.Value = value;
+                _syncingNumbers = false;
+            }
+        }
+
+        UpdateEstimate();
+    }
+
+    private void RedundancySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_initializing || _syncingNumbers || RedundancyBox is null)
+        {
+            return;
+        }
+
+        var value = (int)Math.Round(RedundancySlider.Value);
+        _syncingNumbers = true;
+        RedundancyBox.Text = value.ToString();
+        _syncingNumbers = false;
+        UpdateEstimate();
+    }
+
+    private void RedundancyPreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string tag } && int.TryParse(tag, out var value))
+        {
+            RedundancyBox.Text = value.ToString();
+            UpdateEstimate();
+        }
+    }
+
+    private void RecoveryBlocksBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (EstimateText is not null)
+        {
+            UpdateEstimate();
+        }
+    }
+
+    private void AdvancedToggle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (AdvancedPanel is null)
+        {
+            return;
+        }
+
+        AdvancedPanel.Visibility = AdvancedToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void RecoveryMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (PercentPanel is null)
+        {
+            return;
+        }
+
+        var percentMode = PercentModeRadio.IsChecked == true;
+        PercentPanel.Visibility = percentMode ? Visibility.Visible : Visibility.Collapsed;
+        RecoveryBlockPanel.Visibility = percentMode ? Visibility.Collapsed : Visibility.Visible;
+        UpdateEstimate();
+    }
+
+    private void SizingCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (RecoveryFilesBox is null)
+        {
+            return;
+        }
+
+        RecoveryFilesBox.IsEnabled = SizingCombo.SelectedIndex != 2;
+        UpdateEstimate();
+    }
+
+    private void EstimateOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (EstimateText is not null)
+        {
+            UpdateEstimate();
+        }
+    }
+
+    private void UpdateEstimate()
+    {
+        if (EstimateText is null || FileSummaryText is null || OutputPathBox is null)
+        {
+            return;
+        }
+
+        var outputRaw = OutputPathBox.Text.Trim().Trim('"');
+        var outputForExclusion = Path.Combine(Path.GetTempPath(), "__pawpar_none__.par2");
+        if (outputRaw.Length > 0)
+        {
+            try
+            {
+                outputForExclusion = Path.GetFullPath(
+                    outputRaw.EndsWith(".par2", StringComparison.OrdinalIgnoreCase) ? outputRaw : outputRaw + ".par2");
+            }
+            catch
+            {
+                // Keep fallback.
+            }
+        }
+
+        var files = ExpandEntries(outputForExclusion);
+        long totalSize = 0;
+        long maxFile = 0;
+        var sizes = new List<long>(files.Count);
+
+        foreach (var file in files)
+        {
+            long length = 0;
+            try
+            {
+                length = new FileInfo(file).Length;
+            }
+            catch
+            {
+                // Ignore unreadable files.
+            }
+
+            sizes.Add(length);
+            totalSize += length;
+            if (length > maxFile)
+            {
+                maxFile = length;
+            }
+        }
+
+        if (_entries.Count == 0)
+        {
+            FileSummaryText.Text = "尚未添加文件";
+        }
+        else
+        {
+            FileSummaryText.Text =
+                $"已添加 {_entries.Count} 项 · 共 {files.Count} 个文件 · 总计 {TargetEntry.FormatSize(totalSize)} · 最大文件 {TargetEntry.FormatSize(maxFile)}";
+        }
+
+        if (_entries.Count == 0)
+        {
+            EstimateText.Text = "添加文件后会在这里显示源块、恢复块与恢复数据大小预估。";
+            return;
+        }
+
+        var blockSize = GetSelectedBlockSize();
+        if (blockSize == 0)
+        {
+            // par2cmdline default tries to keep the block count around 2000.
+            var perBlock = (totalSize + 1999) / 2000;
+            blockSize = Math.Max(4, ((perBlock + 3) / 4) * 4);
+        }
+
+        long sourceBlocks = 0;
+        foreach (var size in sizes)
+        {
+            if (size > 0)
+            {
+                sourceBlocks += (size + blockSize - 1) / blockSize;
+            }
+        }
+
+        double recoveryBlocks = 0;
+        var inputValid = true;
+
+        if (PercentModeRadio.IsChecked == true)
+        {
+            if (int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) && redundancy is >= 1 and <= 100)
+            {
+                recoveryBlocks = Math.Round(sourceBlocks * redundancy / 100.0);
+                if (sourceBlocks > 0 && recoveryBlocks < 1)
+                {
+                    recoveryBlocks = 1;
+                }
+            }
+            else
+            {
+                inputValid = false;
+            }
+        }
+        else
+        {
+            if (int.TryParse(RecoveryBlocksBox.Text.Trim(), out var blocks) && blocks is >= 1 and <= 65535)
+            {
+                recoveryBlocks = blocks;
+            }
+            else
+            {
+                inputValid = false;
+            }
+        }
+
+        if (!inputValid)
+        {
+            EstimateText.Text = PercentModeRadio.IsChecked == true
+                ? "预估：请检查冗余率（1–100 的整数）。"
+                : "预估：请检查恢复块数（1–65535 的整数）。";
+            return;
+        }
+
+        var recoveryBytes = (long)(recoveryBlocks * blockSize);
+        var volumePart = (SizingCombo.SelectedIndex, int.TryParse(RecoveryFilesBox.Text.Trim(), out var rf) && rf is >= 1 and <= 31)
+            switch
+            {
+                (2, _) => "恢复卷：限制大小 (-l)",
+                (_, true) => $"恢复卷 {rf} 个（约 {TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, rf)))} / 个）",
+                _ => "恢复卷数自动"
+            };
+
+        EstimateText.Text =
+            $"预估：源块约 {sourceBlocks:N0} 个（块大小 {TargetEntry.FormatSize(blockSize)}）· " +
+            $"恢复块约 {recoveryBlocks:N0} 个 · 恢复数据约 {TargetEntry.FormatSize(recoveryBytes)} · {volumePart}";
+    }
+
+    private void BrowseBaseDirButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "选择基准目录",
+            Multiselect = false
+        };
+
+        var current = BaseDirBox.Text.Trim().Trim('"');
+        if (current.Length > 0 && Directory.Exists(current))
+        {
+            dialog.InitialDirectory = current;
+        }
+        else if (Directory.Exists(_settings.LastDirectory))
+        {
+            dialog.InitialDirectory = _settings.LastDirectory;
+        }
+
+        if (dialog.ShowDialog(this) == true && !string.IsNullOrEmpty(dialog.FolderName))
+        {
+            BaseDirBox.Text = dialog.FolderName;
+            UpdateEstimate();
+        }
+    }
+
     // ---------- Create ----------
 
     private async void CreateStartButton_Click(object sender, RoutedEventArgs e)
@@ -557,6 +827,7 @@ public partial class MainWindow : Window
         }
 
         HideBanner(CreateBanner);
+        VerifyCreatedButton.Visibility = Visibility.Collapsed;
 
         if (!EnsureBackend(CreateBanner, CreateBannerText))
         {
@@ -569,18 +840,46 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (!int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) || redundancy is < 1 or > 100)
+        var percentMode = PercentModeRadio.IsChecked == true;
+        var redundancy = 0;
+        var recoveryBlockCount = 0;
+
+        if (percentMode)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "冗余率请输入 1–100 的整数。");
-            return;
+            if (!int.TryParse(RedundancyBox.Text.Trim(), out redundancy) || redundancy is < 1 or > 100)
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "冗余率请输入 1–100 的整数。");
+                return;
+            }
+        }
+        else
+        {
+            if (!int.TryParse(RecoveryBlocksBox.Text.Trim(), out recoveryBlockCount) ||
+                recoveryBlockCount is < 1 or > 65535)
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "恢复块数请输入 1–65535 的整数。");
+                return;
+            }
         }
 
-        var recoveryText = RecoveryFilesBox.Text.Trim();
+        var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
         var recoveryFiles = 0;
-        if (recoveryText.Length > 0 &&
-            (!int.TryParse(recoveryText, out recoveryFiles) || recoveryFiles is < 1 or > 31))
+        if (sizingIndex != 2)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "恢复文件数请留空，或输入 1–31 的整数。");
+            var recoveryText = RecoveryFilesBox.Text.Trim();
+            if (recoveryText.Length > 0 &&
+                (!int.TryParse(recoveryText, out recoveryFiles) || recoveryFiles is < 1 or > 31))
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "恢复文件数请留空，或输入 1–31 的整数。");
+                return;
+            }
+        }
+
+        if (!TryParseOptionalInt(MemoryBox.Text, 1, 1048576, out var memoryMb, out var error) ||
+            !TryParseOptionalInt(ThreadsBox.Text, 1, 256, out var threads, out error) ||
+            !TryParseOptionalInt(HashThreadsBox.Text, 1, 256, out var hashThreads, out error))
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, error);
             return;
         }
 
@@ -632,23 +931,92 @@ public partial class MainWindow : Window
             return;
         }
 
-        var baseDir = FindCommonRoot(files);
-        if (string.IsNullOrEmpty(baseDir))
+        var customBase = BaseDirBox.Text.Trim().Trim('"');
+        string? baseDir;
+        if (customBase.Length > 0)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "所选文件必须位于同一磁盘中。");
-            return;
+            try
+            {
+                baseDir = Path.GetFullPath(customBase);
+            }
+            catch (Exception ex)
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "基准目录无效：" + ex.Message);
+                return;
+            }
+
+            if (!Directory.Exists(baseDir))
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "基准目录不存在：" + baseDir);
+                return;
+            }
+
+            var outside = files.FirstOrDefault(f => !IsSameOrChild(f, baseDir));
+            if (outside is not null)
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning,
+                    "所选文件必须位于基准目录中：" + outside);
+                return;
+            }
+        }
+        else
+        {
+            baseDir = FindCommonRoot(files);
+            if (string.IsNullOrEmpty(baseDir))
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "所选文件必须位于同一磁盘中。");
+                return;
+            }
         }
 
-        var args = new List<string> { "create", "-r" + redundancy };
+        var args = new List<string> { "create" };
+        if (percentMode)
+        {
+            args.Add("-r" + redundancy);
+        }
+        else
+        {
+            args.Add("-c" + recoveryBlockCount);
+        }
+
         var blockSize = GetSelectedBlockSize();
         if (blockSize > 0)
         {
             args.Add("-s" + blockSize);
         }
 
+        if (sizingIndex == 1)
+        {
+            args.Add("-u");
+        }
+        else if (sizingIndex == 2)
+        {
+            args.Add("-l");
+        }
+
         if (recoveryFiles > 0)
         {
             args.Add("-n" + recoveryFiles);
+        }
+
+        if (memoryMb > 0)
+        {
+            args.Add("-m" + memoryMb);
+        }
+
+        if (threads > 0)
+        {
+            args.Add("-t" + threads);
+        }
+
+        if (hashThreads > 0)
+        {
+            args.Add("-T" + hashThreads);
+        }
+
+        if (customBase.Length > 0)
+        {
+            args.Add("-B" + baseDir);
         }
 
         args.Add("--");
@@ -668,6 +1036,25 @@ public partial class MainWindow : Window
         };
 
         await ExecuteAsync(request);
+    }
+
+    private static bool TryParseOptionalInt(string text, int min, int max, out int value, out string error)
+    {
+        value = 0;
+        error = "";
+        var trimmed = text.Trim();
+        if (trimmed.Length == 0)
+        {
+            return true;
+        }
+
+        if (!int.TryParse(trimmed, out value) || value < min || value > max)
+        {
+            error = $"请输入 {min}–{max} 的整数，或留空自动。";
+            return false;
+        }
+
+        return true;
     }
 
     private List<string> ExpandEntries(string outputFull)
@@ -838,6 +1225,22 @@ public partial class MainWindow : Window
         }
     }
 
+    private void VerifyTarget_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (VerifyResultView is null)
+        {
+            return;
+        }
+
+        VerifyResultView.Clear();
+        VerifyRepairNowButton.Visibility = Visibility.Collapsed;
+    }
+
+    private void RepairTarget_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        RepairResultView?.Clear();
+    }
+
     private async void VerifyStartButton_Click(object sender, RoutedEventArgs e)
     {
         await RunVerifyOrRepairAsync(Par2Operation.Verify);
@@ -845,6 +1248,36 @@ public partial class MainWindow : Window
 
     private async void RepairStartButton_Click(object sender, RoutedEventArgs e)
     {
+        await RunVerifyOrRepairAsync(Par2Operation.Repair);
+    }
+
+    private async void VerifyCreatedButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_running || string.IsNullOrEmpty(_lastPar2Path))
+        {
+            return;
+        }
+
+        VerifyNav.IsChecked = true;
+        VerifyPathBox.Text = _lastPar2Path;
+        await RunVerifyOrRepairAsync(Par2Operation.Verify);
+    }
+
+    private async void VerifyRepairNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        var target = VerifyPathBox.Text.Trim().Trim('"');
+        if (target.Length == 0)
+        {
+            return;
+        }
+
+        RepairNav.IsChecked = true;
+        RepairPathBox.Text = target;
         await RunVerifyOrRepairAsync(Par2Operation.Repair);
     }
 
@@ -861,6 +1294,10 @@ public partial class MainWindow : Window
         var bannerText = isVerify ? VerifyBannerText : RepairBannerText;
 
         HideBanner(banner);
+        if (isVerify)
+        {
+            VerifyRepairNowButton.Visibility = Visibility.Collapsed;
+        }
 
         if (!EnsureBackend(banner, bannerText))
         {
@@ -924,6 +1361,17 @@ public partial class MainWindow : Window
     {
         SetRunning(true);
         HideAllBanners();
+        VerifyCreatedButton.Visibility = Visibility.Collapsed;
+        VerifyRepairNowButton.Visibility = Visibility.Collapsed;
+        if (request.Operation == Par2Operation.Verify)
+        {
+            VerifyResultView.Clear();
+        }
+        else if (request.Operation == Par2Operation.Repair)
+        {
+            RepairResultView.Clear();
+        }
+
         LogExpander.IsExpanded = false;
         LogTextBox.Clear();
         TaskProgress.IsIndeterminate = true;
@@ -977,6 +1425,8 @@ public partial class MainWindow : Window
         CreateNav.IsEnabled = !running;
         VerifyNav.IsEnabled = !running;
         RepairNav.IsEnabled = !running;
+        VerifyCreatedButton.IsEnabled = !running;
+        VerifyRepairNowButton.IsEnabled = !running;
 
         CancelButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1054,6 +1504,20 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (operation != Par2Operation.Create)
+        {
+            var report = Par2OutputParser.ParseReport(result.Log);
+            var view = operation == Par2Operation.Verify ? VerifyResultView : RepairResultView;
+            if (report.Files.Count > 0 || report.TotalDataBlocks > 0)
+            {
+                view.ShowReport(report);
+            }
+            else
+            {
+                view.Clear();
+            }
+        }
+
         switch (operation)
         {
             case Par2Operation.Create:
@@ -1063,6 +1527,7 @@ public partial class MainWindow : Window
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
                     ShowBanner(banner, text, BannerKind.Success, "恢复卷创建完成：" + _lastPar2Path);
+                    VerifyCreatedButton.Visibility = Visibility.Visible;
                 }
                 else
                 {
@@ -1087,7 +1552,8 @@ public partial class MainWindow : Window
                 {
                     StatusText.Text = "需要修复";
                     ShowBanner(banner, text, BannerKind.Warning,
-                        "校验完成：检测到文件损坏或缺失，但恢复数据足够，可以到“修复文件”页进行修复。");
+                        "校验完成：检测到文件损坏或缺失，但恢复数据足够，可以立即修复。");
+                    VerifyRepairNowButton.Visibility = Visibility.Visible;
                 }
                 else if (result.ExitCode == 2)
                 {
