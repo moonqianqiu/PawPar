@@ -679,7 +679,6 @@ public partial class MainWindow : Window
         var percentMode = PercentModeRadio.IsChecked == true;
         PercentPanel.Visibility = percentMode ? Visibility.Visible : Visibility.Collapsed;
         RecoveryBlockPanel.Visibility = percentMode ? Visibility.Collapsed : Visibility.Visible;
-        AmountLabel.Text = percentMode ? "冗余率 (%)" : "恢复块数";
         UpdateEstimate();
     }
 
@@ -761,7 +760,7 @@ public partial class MainWindow : Window
 
         if (_entries.Count == 0)
         {
-            EstimateText.Text = "添加文件后会在这里显示源块、恢复块与恢复数据大小预估。";
+            EstimateText.Text = "添加文件后在这里显示源块、恢复块与恢复数据大小预估。";
             return;
         }
 
@@ -824,13 +823,13 @@ public partial class MainWindow : Window
         var volumePart = (SizingCombo.SelectedIndex, int.TryParse(RecoveryFilesBox.Text.Trim(), out var rf) && rf is >= 1 and <= 31)
             switch
             {
-                (2, _) => "恢复卷：限制大小 (-l)",
+                (2, _) => "卷大小受限 (-l)",
                 (_, true) => $"恢复卷 {rf} 个（约 {TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, rf)))} / 个）",
-                _ => "恢复卷数自动"
+                _ => "卷数自动"
             };
 
         EstimateText.Text =
-            $"预估：源块约 {sourceBlocks:N0} 个（块大小 {TargetEntry.FormatSize(blockSize)}）· " +
+            $"源块约 {sourceBlocks:N0} 个（{TargetEntry.FormatSize(blockSize)}）· " +
             $"恢复块约 {recoveryBlocks:N0} 个 · 恢复数据约 {TargetEntry.FormatSize(recoveryBytes)} · {volumePart}";
     }
 
