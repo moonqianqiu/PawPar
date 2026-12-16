@@ -9,6 +9,7 @@ PawPar 是一个面向 Windows 的现代化 PAR2 恢复工具图形界面，基�
 - **修复文件**：依据 `.par2` 恢复卷重建损坏或缺失的源文件
 - **现代界面**：Win11 Fluent 风格、浅色 / 深色 / 跟随系统主题、拖拽支持、实时进度与运行日志
 - **轻量**：框架依赖发布（需要 .NET 10 Desktop Runtime），应用本体只有几 MB
+- **便携**：配置保存在 `PawPar.exe` 同目录的 `settings.json`，不写注册表；仅当程序目录只读（如安装在 Program Files）时才回退到 `%APPDATA%\PawPar`
 
 ## 系统要求
 

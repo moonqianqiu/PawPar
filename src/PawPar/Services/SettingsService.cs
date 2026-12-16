@@ -14,24 +14,55 @@ public sealed class AppSettings
 
 public static class SettingsService
 {
-    private static readonly string Folder = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PawPar");
-
-    private static readonly string FilePath = Path.Combine(Folder, "settings.json");
-
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
         PropertyNameCaseInsensitive = true
     };
 
+    private static string? _settingsDirectory;
+
+    /// <summary>
+    /// Portable mode: keep settings.json beside PawPar.exe.
+    /// Falls back to %APPDATA%\PawPar only when the program directory is read-only.
+    /// </summary>
+    public static string SettingsDirectory => _settingsDirectory ??= ResolveDirectory();
+
+    public static string SettingsPath => Path.Combine(SettingsDirectory, "settings.json");
+
+    private static string ResolveDirectory()
+    {
+        var exeDirectory = AppContext.BaseDirectory;
+        var besideSettings = Path.Combine(exeDirectory, "settings.json");
+
+        // If a settings file already lives beside the executable, always use it.
+        if (File.Exists(besideSettings))
+        {
+            return exeDirectory;
+        }
+
+        try
+        {
+            var probe = Path.Combine(exeDirectory, ".pawpar-write-test");
+            File.WriteAllText(probe, "");
+            File.Delete(probe);
+            return exeDirectory;
+        }
+        catch
+        {
+            return Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "PawPar");
+        }
+    }
+
     public static AppSettings Load()
     {
         try
         {
-            if (File.Exists(FilePath))
+            var path = SettingsPath;
+            if (File.Exists(path))
             {
-                var json = File.ReadAllText(FilePath).TrimStart('\uFEFF');
+                var json = File.ReadAllText(path).TrimStart('\uFEFF');
                 return JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
             }
         }
@@ -47,8 +78,9 @@ public static class SettingsService
     {
         try
         {
-            Directory.CreateDirectory(Folder);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(settings, Options));
+            var directory = SettingsDirectory;
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, Options));
         }
         catch
         {
