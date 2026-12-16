@@ -34,15 +34,15 @@ artifacts/bin/PawPar/<Configuration>/   构建输出
 artifacts/obj/PawPar/<Configuration>/   中间文件
 ```
 
-## 发布（框架依赖，体积最小）
+## 本地运行发布版（框架依赖，体积最小）
 
 ```powershell
-dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained false -o publish
+dotnet build src\PawPar\PawPar.csproj -c Release -r win-x64
 ```
 
-发布目录中会包含 `PawPar.exe` 以及 `backend\par2.exe`（par2cmdline-turbo 1.5.0）。`publish/` 位于仓库根目录（已在 `.gitignore` 中忽略），不会写入 `src/`。
+输出位于 `artifacts\bin\PawPar\release_win-x64\`，可直接运行其中的 `PawPar.exe`（包含 `backend\par2.exe`，par2cmdline-turbo 1.5.0）。`artifacts/` 已在 `.gitignore` 中忽略，仓库根目录不再生成 `publish/`。
 
-本地 `publish/` 仅用于自测和快速运行，不提交到仓库。GitHub Actions 会在推送 `v*` 标签时自动构建并上传 `PawPar-<tag>-win-x64.zip` 到 GitHub Release；该压缩包是框架依赖版，需要安装 .NET 10 Desktop Runtime。
+GitHub Actions 会在推送 `v*` 标签时自动执行 publish 并上传 `PawPar-<tag>-win-x64.zip` 到 GitHub Release；该压缩包是框架依赖版，需要安装 .NET 10 Desktop Runtime。
 
 ## 命令行参数
 
