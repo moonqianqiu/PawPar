@@ -1,0 +1,1221 @@
+using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using Microsoft.Win32;
+using PawPar.Models;
+using PawPar.Services;
+
+namespace PawPar;
+
+public partial class MainWindow : Window
+{
+    private enum BannerKind
+    {
+        Success,
+        Warning,
+        Error,
+        Info
+    }
+
+    private readonly AppSettings _settings;
+    private readonly ObservableCollection<TargetEntry> _entries = new();
+    private readonly Par2Runner _runner = new();
+    private CancellationTokenSource? _cts;
+    private bool _running;
+    private bool _initializing;
+    private bool _settingOutputPath;
+    private bool _outputPathEdited;
+    private int _mode;
+    private string _lastPar2Path = "";
+
+    public MainWindow(AppSettings settings, string[]? initialPaths = null)
+    {
+        _settings = settings;
+        InitializeComponent();
+
+        FileListView.ItemsSource = _entries;
+
+        _initializing = true;
+        ThemeCombo.SelectedIndex = ThemeManager.Current switch
+        {
+            AppTheme.Light => 1,
+            AppTheme.Dark => 2,
+            _ => 0
+        };
+        RedundancyBox.Text = Math.Clamp(_settings.Redundancy, 1, 100).ToString();
+        BlockSizeCombo.SelectedIndex = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
+        RecoveryFilesBox.Text = _settings.RecoveryFileCount is >= 1 and <= 31
+            ? _settings.RecoveryFileCount.ToString()
+            : "";
+
+        ThemeManager.EffectiveThemeChanged += ThemeManager_EffectiveThemeChanged;
+
+        CreateNav.IsChecked = true;
+        UpdateEmptyState();
+
+        if (initialPaths is { Length: > 0 })
+        {
+            var existing = initialPaths.Where(p => File.Exists(p) || Directory.Exists(p)).ToArray();
+            if (existing.Length > 0)
+            {
+                AddPaths(existing);
+            }
+        }
+    }
+
+    // ---------- Window lifecycle ----------
+
+    private void Window_SourceInitialized(object? sender, EventArgs e)
+    {
+        DwmHelper.ApplyTheme(this, ThemeManager.IsDark);
+        var source = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+        source?.AddHook(WndProc);
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmSettingChange = 0x001A;
+        if (msg == WmSettingChange && ThemeManager.Current == AppTheme.System)
+        {
+            Dispatcher.BeginInvoke(new Action(ThemeManager.Refresh));
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        _initializing = false;
+        var version = await BackendLocator.GetVersionAsync();
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            BackendInfoText.Text = "后端：未找到 backend\\par2.exe";
+        }
+        else
+        {
+            BackendInfoText.Text = "后端：" + version.Replace(" version ", " v", StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) && redundancy is >= 1 and <= 100)
+        {
+            _settings.Redundancy = redundancy;
+        }
+
+        _settings.BlockSizeIndex = Math.Max(0, BlockSizeCombo.SelectedIndex);
+        _settings.RecoveryFileCount = int.TryParse(RecoveryFilesBox.Text.Trim(), out var recovery) && recovery is >= 1 and <= 31
+            ? recovery
+            : 0;
+        _settings.Theme = ThemeManager.Current.ToString();
+        SettingsService.Save(_settings);
+
+        ThemeManager.EffectiveThemeChanged -= ThemeManager_EffectiveThemeChanged;
+
+        if (_running)
+        {
+            try
+            {
+                _cts?.Cancel();
+            }
+            catch
+            {
+                // Ignore.
+            }
+        }
+    }
+
+    // ---------- Theme ----------
+
+    private void ThemeManager_EffectiveThemeChanged(bool dark)
+    {
+        Dispatcher.BeginInvoke(new Action(() => DwmHelper.ApplyTheme(this, dark)));
+    }
+
+    private void ThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_initializing)
+        {
+            return;
+        }
+
+        var theme = ThemeCombo.SelectedIndex switch
+        {
+            1 => AppTheme.Light,
+            2 => AppTheme.Dark,
+            _ => AppTheme.System
+        };
+
+        _settings.Theme = theme.ToString();
+        ThemeManager.Apply(theme);
+        SettingsService.Save(_settings);
+    }
+
+    // ---------- Navigation ----------
+
+    private void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (CreatePanel is null)
+        {
+            return;
+        }
+
+        _mode = CreateNav.IsChecked == true ? 0 : VerifyNav.IsChecked == true ? 1 : 2;
+        CreatePanel.Visibility = _mode == 0 ? Visibility.Visible : Visibility.Collapsed;
+        VerifyPanel.Visibility = _mode == 1 ? Visibility.Visible : Visibility.Collapsed;
+        RepairPanel.Visibility = _mode == 2 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    // ---------- Drag & drop ----------
+
+    private void Window_DragOver(object sender, DragEventArgs e)
+    {
+        if (!_running && e.Data.GetDataPresent(DataFormats.FileDrop))
+        {
+            e.Effects = DragDropEffects.Copy;
+        }
+        else
+        {
+            e.Effects = DragDropEffects.None;
+        }
+
+        e.Handled = true;
+    }
+
+    private void Window_Drop(object sender, DragEventArgs e)
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths || paths.Length == 0)
+        {
+            return;
+        }
+
+        if (_mode == 0)
+        {
+            AddPaths(paths);
+        }
+        else
+        {
+            AssignPar2Target(paths);
+        }
+    }
+
+    private void AssignPar2Target(IReadOnlyList<string> paths)
+    {
+        string? par2 = null;
+
+        foreach (var path in paths)
+        {
+            if (File.Exists(path) && path.EndsWith(".par2", StringComparison.OrdinalIgnoreCase))
+            {
+                par2 = path;
+                break;
+            }
+        }
+
+        if (par2 is null)
+        {
+            foreach (var path in paths)
+            {
+                if (Directory.Exists(path))
+                {
+                    par2 = FindPar2InFolder(path);
+                    if (par2 is not null)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (par2 is null)
+        {
+            if (_mode == 1)
+            {
+                HideBanner(VerifyBanner);
+                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, "没有在拖入的内容中找到 .par2 文件。");
+            }
+            else
+            {
+                HideBanner(RepairBanner);
+                ShowBanner(RepairBanner, RepairBannerText, BannerKind.Warning, "没有在拖入的内容中找到 .par2 文件。");
+            }
+
+            return;
+        }
+
+        if (_mode == 1)
+        {
+            VerifyPathBox.Text = par2;
+            HideBanner(VerifyBanner);
+        }
+        else
+        {
+            RepairPathBox.Text = par2;
+            HideBanner(RepairBanner);
+        }
+    }
+
+    private static string? FindPar2InFolder(string folder)
+    {
+        try
+        {
+            var files = Directory.EnumerateFiles(folder, "*.par2", SearchOption.TopDirectoryOnly).ToList();
+            if (files.Count == 0)
+            {
+                return null;
+            }
+
+            var volumeRegex = new Regex(@"\.vol\d+[+-]\d+$", RegexOptions.IgnoreCase);
+            var main = files.FirstOrDefault(f => !volumeRegex.IsMatch(Path.GetFileNameWithoutExtension(f)));
+            return main ?? files[0];
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    // ---------- Create page: file list ----------
+
+    private void AddPaths(IEnumerable<string> paths)
+    {
+        var changed = false;
+
+        foreach (var path in paths)
+        {
+            if (Directory.Exists(path))
+            {
+                var fullFolder = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                if (_entries.Any(x => string.Equals(x.FullPath, fullFolder, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                _entries.Add(new TargetEntry
+                {
+                    FullPath = fullFolder,
+                    IsFolder = true,
+                    SizeBytes = GetFolderSize(fullFolder)
+                });
+                changed = true;
+            }
+            else if (File.Exists(path))
+            {
+                var fullPath = Path.GetFullPath(path);
+                if (_entries.Any(x => string.Equals(x.FullPath, fullPath, StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                long size = 0;
+                try
+                {
+                    size = new FileInfo(fullPath).Length;
+                }
+                catch
+                {
+                    // Size is only informational.
+                }
+
+                _entries.Add(new TargetEntry
+                {
+                    FullPath = fullPath,
+                    IsFolder = false,
+                    SizeBytes = size
+                });
+                changed = true;
+            }
+        }
+
+        if (changed && !_outputPathEdited)
+        {
+            ApplyDefaultOutputPath();
+        }
+
+        UpdateEmptyState();
+    }
+
+    private static long GetFolderSize(string folder)
+    {
+        try
+        {
+            long total = 0;
+            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    total += new FileInfo(file).Length;
+                }
+                catch
+                {
+                    // Skip inaccessible files.
+                }
+            }
+
+            return total;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private void ApplyDefaultOutputPath()
+    {
+        if (_entries.Count == 0)
+        {
+            return;
+        }
+
+        var first = _entries[0];
+        string? directory;
+        string baseName;
+
+        if (first.IsFolder)
+        {
+            directory = Path.GetDirectoryName(first.FullPath);
+            baseName = new DirectoryInfo(first.FullPath).Name;
+            if (string.IsNullOrEmpty(baseName))
+            {
+                baseName = "recovery";
+            }
+        }
+        else
+        {
+            directory = Path.GetDirectoryName(first.FullPath);
+            baseName = Path.GetFileNameWithoutExtension(first.FullPath);
+        }
+
+        if (string.IsNullOrEmpty(directory))
+        {
+            return;
+        }
+
+        _settingOutputPath = true;
+        OutputPathBox.Text = Path.Combine(directory, baseName + ".par2");
+        _settingOutputPath = false;
+        _outputPathEdited = false;
+    }
+
+    private void UpdateEmptyState()
+    {
+        if (EmptyHint is null)
+        {
+            return;
+        }
+
+        EmptyHint.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!_running)
+        {
+            RemoveButton.IsEnabled = _entries.Count > 0;
+            ClearButton.IsEnabled = _entries.Count > 0;
+        }
+    }
+
+    private void AddFilesButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择要保护的文件",
+            Multiselect = true,
+            CheckFileExists = true
+        };
+
+        if (Directory.Exists(_settings.LastDirectory))
+        {
+            dialog.InitialDirectory = _settings.LastDirectory;
+        }
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            AddPaths(dialog.FileNames);
+            var dir = Path.GetDirectoryName(dialog.FileNames[0]);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                _settings.LastDirectory = dir;
+            }
+        }
+    }
+
+    private void AddFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog
+        {
+            Title = "选择要保护的文件夹",
+            Multiselect = false
+        };
+
+        if (Directory.Exists(_settings.LastDirectory))
+        {
+            dialog.InitialDirectory = _settings.LastDirectory;
+        }
+
+        if (dialog.ShowDialog(this) == true && !string.IsNullOrEmpty(dialog.FolderName))
+        {
+            AddPaths(new[] { dialog.FolderName });
+            _settings.LastDirectory = dialog.FolderName;
+        }
+    }
+
+    private void RemoveButton_Click(object sender, RoutedEventArgs e)
+    {
+        var selected = FileListView.SelectedItems.Cast<TargetEntry>().ToList();
+        if (selected.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var entry in selected)
+        {
+            _entries.Remove(entry);
+        }
+
+        if (_entries.Count == 0)
+        {
+            _settingOutputPath = true;
+            OutputPathBox.Text = "";
+            _settingOutputPath = false;
+            _outputPathEdited = false;
+        }
+        else if (!_outputPathEdited)
+        {
+            ApplyDefaultOutputPath();
+        }
+
+        UpdateEmptyState();
+    }
+
+    private void ClearButton_Click(object sender, RoutedEventArgs e)
+    {
+        _entries.Clear();
+        _settingOutputPath = true;
+        OutputPathBox.Text = "";
+        _settingOutputPath = false;
+        _outputPathEdited = false;
+        UpdateEmptyState();
+    }
+
+    private void OutputPathBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!_settingOutputPath)
+        {
+            _outputPathEdited = true;
+        }
+    }
+
+    private void BrowseOutputButton_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog
+        {
+            Title = "选择输出 PAR2 文件",
+            Filter = "PAR2 恢复文件 (*.par2)|*.par2",
+            DefaultExt = ".par2",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = Path.GetFileName(OutputPathBox.Text).Trim()
+        };
+
+        if (string.IsNullOrEmpty(dialog.FileName) || dialog.FileName == ".par2")
+        {
+            dialog.FileName = "recovery.par2";
+        }
+
+        var currentDir = Path.GetDirectoryName(OutputPathBox.Text.Trim().Trim('"'));
+        if (!string.IsNullOrEmpty(currentDir) && Directory.Exists(currentDir))
+        {
+            dialog.InitialDirectory = currentDir;
+        }
+        else if (Directory.Exists(_settings.LastDirectory))
+        {
+            dialog.InitialDirectory = _settings.LastDirectory;
+        }
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            OutputPathBox.Text = dialog.FileName;
+            _outputPathEdited = true;
+        }
+    }
+
+    // ---------- Create ----------
+
+    private async void CreateStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        HideBanner(CreateBanner);
+
+        if (!EnsureBackend(CreateBanner, CreateBannerText))
+        {
+            return;
+        }
+
+        if (_entries.Count == 0)
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "请先添加要保护的文件或文件夹。");
+            return;
+        }
+
+        if (!int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) || redundancy is < 1 or > 100)
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "冗余率请输入 1–100 的整数。");
+            return;
+        }
+
+        var recoveryText = RecoveryFilesBox.Text.Trim();
+        var recoveryFiles = 0;
+        if (recoveryText.Length > 0 &&
+            (!int.TryParse(recoveryText, out recoveryFiles) || recoveryFiles is < 1 or > 31))
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "恢复文件数请留空，或输入 1–31 的整数。");
+            return;
+        }
+
+        var output = OutputPathBox.Text.Trim().Trim('"');
+        if (output.Length == 0)
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, "请指定输出 PAR2 文件路径。");
+            return;
+        }
+
+        if (!output.EndsWith(".par2", StringComparison.OrdinalIgnoreCase))
+        {
+            output += ".par2";
+        }
+
+        string outputFull;
+        try
+        {
+            outputFull = Path.GetFullPath(output);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "输出路径无效：" + ex.Message);
+            return;
+        }
+
+        var outputDir = Path.GetDirectoryName(outputFull);
+        if (string.IsNullOrEmpty(outputDir))
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "输出路径无效。");
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(outputDir);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "无法创建输出目录：" + ex.Message);
+            return;
+        }
+
+        var files = ExpandEntries(outputFull);
+        if (files.Count == 0)
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning,
+                "没有可用的源文件（输出文件本身和同名的已有恢复卷不会被当作源文件）。");
+            return;
+        }
+
+        var baseDir = FindCommonRoot(files);
+        if (string.IsNullOrEmpty(baseDir))
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, "所选文件必须位于同一磁盘中。");
+            return;
+        }
+
+        var args = new List<string> { "create", "-r" + redundancy };
+        var blockSize = GetSelectedBlockSize();
+        if (blockSize > 0)
+        {
+            args.Add("-s" + blockSize);
+        }
+
+        if (recoveryFiles > 0)
+        {
+            args.Add("-n" + recoveryFiles);
+        }
+
+        args.Add("--");
+        args.Add(outputFull);
+        foreach (var file in files)
+        {
+            args.Add(Path.GetRelativePath(baseDir, file));
+        }
+
+        _lastPar2Path = outputFull;
+        var request = new Par2RunRequest
+        {
+            Operation = Par2Operation.Create,
+            BackendPath = BackendLocator.Par2Path,
+            WorkingDirectory = baseDir,
+            Arguments = args
+        };
+
+        await ExecuteAsync(request);
+    }
+
+    private List<string> ExpandEntries(string outputFull)
+    {
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var outputDir = Path.GetDirectoryName(outputFull) ?? "";
+        var outputBase = Path.GetFileNameWithoutExtension(outputFull);
+
+        void TryAdd(string path)
+        {
+            string full;
+            try
+            {
+                full = Path.GetFullPath(path);
+            }
+            catch
+            {
+                return;
+            }
+
+            if (!seen.Add(full))
+            {
+                return;
+            }
+
+            if (string.Equals(full, outputFull, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            var dir = Path.GetDirectoryName(full) ?? "";
+            var name = Path.GetFileName(full);
+            if (string.Equals(dir, outputDir, StringComparison.OrdinalIgnoreCase) &&
+                name.StartsWith(outputBase + ".vol", StringComparison.OrdinalIgnoreCase) &&
+                name.EndsWith(".par2", StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            result.Add(full);
+        }
+
+        foreach (var entry in _entries)
+        {
+            if (entry.IsFolder)
+            {
+                try
+                {
+                    foreach (var file in Directory.EnumerateFiles(entry.FullPath, "*", SearchOption.AllDirectories))
+                    {
+                        TryAdd(file);
+                    }
+                }
+                catch
+                {
+                    // Skip folders that became inaccessible.
+                }
+            }
+            else if (File.Exists(entry.FullPath))
+            {
+                TryAdd(entry.FullPath);
+            }
+        }
+
+        return result;
+    }
+
+    private static string? FindCommonRoot(IReadOnlyList<string> files)
+    {
+        var common = Path.GetDirectoryName(files[0]);
+        if (string.IsNullOrEmpty(common))
+        {
+            return null;
+        }
+
+        for (var i = 1; i < files.Count; i++)
+        {
+            var dir = Path.GetDirectoryName(files[i]);
+            if (string.IsNullOrEmpty(dir))
+            {
+                return null;
+            }
+
+            while (!IsSameOrChild(dir, common))
+            {
+                var parent = Path.GetDirectoryName(common);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, common, StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                common = parent;
+            }
+        }
+
+        return common;
+    }
+
+    private static bool IsSameOrChild(string path, string root)
+    {
+        static string Normalize(string value) =>
+            Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+
+        return Normalize(path).StartsWith(Normalize(root), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private long GetSelectedBlockSize() => BlockSizeCombo.SelectedIndex switch
+    {
+        1 => 4096,
+        2 => 16384,
+        3 => 65536,
+        4 => 262144,
+        5 => 1048576,
+        6 => 4194304,
+        7 => 16777216,
+        _ => 0
+    };
+
+    // ---------- Verify / Repair ----------
+
+    private string? ChoosePar2File()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择 PAR2 文件",
+            Filter = "PAR2 恢复文件 (*.par2)|*.par2|所有文件 (*.*)|*.*",
+            CheckFileExists = true
+        };
+
+        if (Directory.Exists(_settings.LastDirectory))
+        {
+            dialog.InitialDirectory = _settings.LastDirectory;
+        }
+
+        if (dialog.ShowDialog(this) == true)
+        {
+            var dir = Path.GetDirectoryName(dialog.FileName);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                _settings.LastDirectory = dir;
+            }
+
+            return dialog.FileName;
+        }
+
+        return null;
+    }
+
+    private void VerifyBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var file = ChoosePar2File();
+        if (file is not null)
+        {
+            VerifyPathBox.Text = file;
+            HideBanner(VerifyBanner);
+        }
+    }
+
+    private void RepairBrowseButton_Click(object sender, RoutedEventArgs e)
+    {
+        var file = ChoosePar2File();
+        if (file is not null)
+        {
+            RepairPathBox.Text = file;
+            HideBanner(RepairBanner);
+        }
+    }
+
+    private async void VerifyStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        await RunVerifyOrRepairAsync(Par2Operation.Verify);
+    }
+
+    private async void RepairStartButton_Click(object sender, RoutedEventArgs e)
+    {
+        await RunVerifyOrRepairAsync(Par2Operation.Repair);
+    }
+
+    private async Task RunVerifyOrRepairAsync(Par2Operation operation)
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        var isVerify = operation == Par2Operation.Verify;
+        var box = isVerify ? VerifyPathBox : RepairPathBox;
+        var banner = isVerify ? VerifyBanner : RepairBanner;
+        var bannerText = isVerify ? VerifyBannerText : RepairBannerText;
+
+        HideBanner(banner);
+
+        if (!EnsureBackend(banner, bannerText))
+        {
+            return;
+        }
+
+        var target = box.Text.Trim().Trim('"');
+        if (target.Length == 0)
+        {
+            ShowBanner(banner, bannerText, BannerKind.Warning, "请选择 .par2 文件。");
+            return;
+        }
+
+        if (Directory.Exists(target))
+        {
+            var found = FindPar2InFolder(target);
+            if (found is null)
+            {
+                ShowBanner(banner, bannerText, BannerKind.Warning, "该文件夹中没有找到 .par2 文件。");
+                return;
+            }
+
+            target = found;
+            box.Text = target;
+        }
+
+        if (!File.Exists(target))
+        {
+            ShowBanner(banner, bannerText, BannerKind.Error, "找不到指定的 .par2 文件。");
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(target);
+        if (string.IsNullOrEmpty(directory))
+        {
+            ShowBanner(banner, bannerText, BannerKind.Error, "无效的文件路径。");
+            return;
+        }
+
+        var args = new List<string>
+        {
+            isVerify ? "verify" : "repair",
+            "--",
+            Path.GetFileName(target)
+        };
+
+        var request = new Par2RunRequest
+        {
+            Operation = operation,
+            BackendPath = BackendLocator.Par2Path,
+            WorkingDirectory = directory,
+            Arguments = args
+        };
+
+        await ExecuteAsync(request);
+    }
+
+    // ---------- Task execution ----------
+
+    private async Task ExecuteAsync(Par2RunRequest request)
+    {
+        SetRunning(true);
+        HideAllBanners();
+        LogExpander.IsExpanded = false;
+        LogTextBox.Clear();
+        TaskProgress.IsIndeterminate = true;
+        TaskProgress.Value = 0;
+        PercentText.Text = "";
+        StatusText.Text = "正在启动 par2…";
+
+        _cts = new CancellationTokenSource();
+        Par2RunResult result;
+
+        try
+        {
+            result = await _runner.RunAsync(
+                request,
+                line => Dispatcher.BeginInvoke(new Action(() => AppendLog(line))),
+                progress => Dispatcher.BeginInvoke(new Action(() => ApplyProgress(progress))),
+                _cts.Token);
+        }
+        catch (Exception ex)
+        {
+            result = new Par2RunResult { ExitCode = -1, Error = ex.Message };
+        }
+        finally
+        {
+            _cts?.Dispose();
+            _cts = null;
+        }
+
+        try
+        {
+            ApplyOutcome(request.Operation, result);
+        }
+        finally
+        {
+            SetRunning(false);
+        }
+    }
+
+    private void SetRunning(bool running)
+    {
+        _running = running;
+
+        CreateStartButton.IsEnabled = !running;
+        VerifyStartButton.IsEnabled = !running;
+        RepairStartButton.IsEnabled = !running;
+        AddFilesButton.IsEnabled = !running;
+        AddFolderButton.IsEnabled = !running;
+        BrowseOutputButton.IsEnabled = !running;
+        VerifyBrowseButton.IsEnabled = !running;
+        RepairBrowseButton.IsEnabled = !running;
+        CreateNav.IsEnabled = !running;
+        VerifyNav.IsEnabled = !running;
+        RepairNav.IsEnabled = !running;
+
+        CancelButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
+
+        if (running)
+        {
+            OpenOutputFolderButton.IsEnabled = false;
+            RemoveButton.IsEnabled = false;
+            ClearButton.IsEnabled = false;
+        }
+        else
+        {
+            TaskProgress.IsIndeterminate = false;
+            OpenOutputFolderButton.IsEnabled = !string.IsNullOrEmpty(_lastPar2Path);
+        }
+
+        UpdateEmptyState();
+    }
+
+    private void ApplyProgress(Par2Progress progress)
+    {
+        StatusText.Text = progress.Phase;
+        if (progress.Percent is double percent)
+        {
+            TaskProgress.IsIndeterminate = false;
+            TaskProgress.Value = percent;
+            PercentText.Text = percent.ToString("0") + "%";
+        }
+        else
+        {
+            TaskProgress.IsIndeterminate = true;
+            PercentText.Text = "";
+        }
+    }
+
+    private void AppendLog(string line)
+    {
+        if (LogTextBox.Text.Length > 250_000)
+        {
+            LogTextBox.Text = LogTextBox.Text[^100_000..];
+        }
+
+        LogTextBox.AppendText(line + Environment.NewLine);
+        LogTextBox.ScrollToEnd();
+    }
+
+    private void ApplyOutcome(Par2Operation operation, Par2RunResult result)
+    {
+        var banner = operation switch
+        {
+            Par2Operation.Create => CreateBanner,
+            Par2Operation.Verify => VerifyBanner,
+            _ => RepairBanner
+        };
+        var text = operation switch
+        {
+            Par2Operation.Create => CreateBannerText,
+            Par2Operation.Verify => VerifyBannerText,
+            _ => RepairBannerText
+        };
+
+        TaskProgress.IsIndeterminate = false;
+
+        if (result.Canceled)
+        {
+            StatusText.Text = "已取消";
+            ShowBanner(banner, text, BannerKind.Warning, "任务已取消。");
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(result.Error))
+        {
+            StatusText.Text = "启动失败";
+            LogExpander.IsExpanded = true;
+            ShowBanner(banner, text, BannerKind.Error, "无法启动 par2 后端：" + result.Error);
+            return;
+        }
+
+        switch (operation)
+        {
+            case Par2Operation.Create:
+                if (result.ExitCode == 0)
+                {
+                    StatusText.Text = "创建完成";
+                    TaskProgress.Value = 100;
+                    PercentText.Text = "100%";
+                    ShowBanner(banner, text, BannerKind.Success, "恢复卷创建完成：" + _lastPar2Path);
+                }
+                else
+                {
+                    _lastPar2Path = "";
+                    StatusText.Text = "创建失败";
+                    LogExpander.IsExpanded = true;
+                    ShowBanner(banner, text, BannerKind.Error,
+                        $"创建失败（退出码 {result.ExitCode}），请展开运行日志查看详情。");
+                }
+
+                break;
+
+            case Par2Operation.Verify:
+                if (result.ExitCode == 0)
+                {
+                    StatusText.Text = "校验完成";
+                    TaskProgress.Value = 100;
+                    PercentText.Text = "100%";
+                    ShowBanner(banner, text, BannerKind.Success, "校验完成：所有文件完好，无需修复。");
+                }
+                else if (result.ExitCode == 1)
+                {
+                    StatusText.Text = "需要修复";
+                    ShowBanner(banner, text, BannerKind.Warning,
+                        "校验完成：检测到文件损坏或缺失，但恢复数据足够，可以到“修复文件”页进行修复。");
+                }
+                else if (result.ExitCode == 2)
+                {
+                    StatusText.Text = "无法修复";
+                    LogExpander.IsExpanded = true;
+                    ShowBanner(banner, text, BannerKind.Error, "校验完成：文件损坏或缺失，且恢复数据不足，无法修复。");
+                }
+                else
+                {
+                    StatusText.Text = "校验出错";
+                    LogExpander.IsExpanded = true;
+                    ShowBanner(banner, text, BannerKind.Error,
+                        $"校验未正常完成（退出码 {result.ExitCode}），请展开运行日志查看详情。");
+                }
+
+                break;
+
+            case Par2Operation.Repair:
+                if (result.ExitCode == 0)
+                {
+                    StatusText.Text = "修复完成";
+                    TaskProgress.Value = 100;
+                    PercentText.Text = "100%";
+                    ShowBanner(banner, text, BannerKind.Success, "修复完成，文件已成功恢复。");
+                }
+                else if (result.ExitCode == 2)
+                {
+                    StatusText.Text = "无法修复";
+                    LogExpander.IsExpanded = true;
+                    ShowBanner(banner, text, BannerKind.Error, "修复失败：恢复数据不足，无法修复。");
+                }
+                else
+                {
+                    StatusText.Text = "修复出错";
+                    LogExpander.IsExpanded = true;
+                    ShowBanner(banner, text, BannerKind.Error,
+                        $"修复未正常完成（退出码 {result.ExitCode}），请展开运行日志查看详情。");
+                }
+
+                break;
+        }
+    }
+
+    private void CancelButton_Click(object sender, RoutedEventArgs e)
+    {
+        _cts?.Cancel();
+        StatusText.Text = "正在取消…";
+    }
+
+    // ---------- Banners / helpers ----------
+
+    private bool EnsureBackend(Border banner, TextBlock text)
+    {
+        if (BackendLocator.Exists)
+        {
+            return true;
+        }
+
+        ShowBanner(banner, text, BannerKind.Error, "未找到后端程序 backend\\par2.exe，请重新安装或检查程序文件。");
+        return false;
+    }
+
+    private static void ShowBanner(Border banner, TextBlock text, BannerKind kind, string message)
+    {
+        var (backgroundKey, foregroundKey) = kind switch
+        {
+            BannerKind.Success => ("SuccessBgBrush", "SuccessBrush"),
+            BannerKind.Warning => ("WarningBgBrush", "WarningBrush"),
+            BannerKind.Error => ("DangerBgBrush", "DangerBrush"),
+            _ => ("SurfaceAltBrush", "TextSecondaryBrush")
+        };
+
+        banner.Visibility = Visibility.Visible;
+        banner.SetResourceReference(Border.BackgroundProperty, backgroundKey);
+        banner.SetResourceReference(Border.BorderBrushProperty, foregroundKey);
+        text.SetResourceReference(TextBlock.ForegroundProperty, foregroundKey);
+        text.Text = message;
+    }
+
+    private static void HideBanner(Border banner) => banner.Visibility = Visibility.Collapsed;
+
+    private void HideAllBanners()
+    {
+        CreateBanner.Visibility = Visibility.Collapsed;
+        VerifyBanner.Visibility = Visibility.Collapsed;
+        RepairBanner.Visibility = Visibility.Collapsed;
+    }
+
+    private void OpenOutputFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrEmpty(_lastPar2Path))
+        {
+            return;
+        }
+
+        try
+        {
+            if (File.Exists(_lastPar2Path))
+            {
+                Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{_lastPar2Path}\"")
+                {
+                    UseShellExecute = true
+                });
+            }
+            else
+            {
+                var dir = Path.GetDirectoryName(_lastPar2Path);
+                if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+                {
+                    Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+                }
+            }
+        }
+        catch
+        {
+            // Opening Explorer is best-effort.
+        }
+    }
+
+    private void CopyLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Clipboard.SetText(LogTextBox.Text);
+        }
+        catch
+        {
+            // Clipboard may be busy; ignore.
+        }
+    }
+}

@@ -1,0 +1,367 @@
+<Window x:Class="PawPar.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PawPar" Icon="Assets/PawPar.ico" Height="680" Width="1120" MinHeight="580" MinWidth="900"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackgroundBrush}"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
+        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver"
+        SourceInitialized="Window_SourceInitialized" Loaded="Window_Loaded" Closing="Window_Closing">
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="208"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="{DynamicResource SidebarBgBrush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="18,22,14,20">
+                    <TextBlock Text="🐾" FontFamily="Segoe UI Emoji" FontSize="26" VerticalAlignment="Center"/>
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="PawPar" FontSize="20" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="PAR2 恢复工具" FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel DockPanel.Dock="Bottom" Margin="14,10,14,14">
+                    <TextBlock Text="外观" Style="{StaticResource FieldLabelStyle}"/>
+                    <ComboBox x:Name="ThemeCombo" Margin="0,0,0,12" SelectionChanged="ThemeCombo_SelectionChanged">
+                        <ComboBoxItem Content="跟随系统"/>
+                        <ComboBoxItem Content="浅色"/>
+                        <ComboBoxItem Content="深色"/>
+                    </ComboBox>
+                    <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="0,0,0,10"/>
+                    <TextBlock x:Name="BackendInfoText" Style="{StaticResource HintTextStyle}"
+                               Text="后端：检测中…"/>
+                </StackPanel>
+
+                <StackPanel Margin="10,0,10,0">
+                    <TextBlock Text="任务" Style="{StaticResource FieldLabelStyle}" Margin="8,0,0,6"/>
+                    <RadioButton x:Name="CreateNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
+                                 Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE710;" Style="{StaticResource IconGlyphStyle}"/>
+                            <TextBlock Text="创建恢复卷" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="VerifyNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
+                                 Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE73E;" Style="{StaticResource IconGlyphStyle}"/>
+                            <TextBlock Text="校验文件" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton x:Name="RepairNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
+                                 Checked="Nav_Checked">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE90F;" Style="{StaticResource IconGlyphStyle}"/>
+                            <TextBlock Text="修复文件" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Main area -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="24,20,24,10">
+
+                <!-- ===== Create panel ===== -->
+                <Grid x:Name="CreatePanel">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Text="创建恢复卷" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="选择要保护的文件或文件夹，设置冗余后生成 PAR2 恢复卷。" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0" MinHeight="150">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="12,10,12,10">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                    <Button x:Name="AddFilesButton" Content="添加文件" Style="{StaticResource SecondaryButtonStyle}" Click="AddFilesButton_Click"/>
+                                    <Button x:Name="AddFolderButton" Content="添加文件夹" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="AddFolderButton_Click"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="RemoveButton" Content="移除" Style="{StaticResource SubtleButtonStyle}" Click="RemoveButton_Click"/>
+                                    <Button x:Name="ClearButton" Content="清空" Style="{StaticResource SubtleButtonStyle}" Margin="4,0,0,0" Click="ClearButton_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1">
+                                <Grid Margin="20,6,20,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="44"/>
+                                        <ColumnDefinition Width="230"/>
+                                        <ColumnDefinition Width="96"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="类型" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="名称" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="2" Text="大小" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="3" Text="位置" Style="{StaticResource HintTextStyle}"/>
+                                </Grid>
+                            </Border>
+
+                            <Grid Grid.Row="2">
+                                <ListView x:Name="FileListView" BorderThickness="0" Background="Transparent"
+                                          ItemContainerStyle="{StaticResource FileListItemStyle}"
+                                          SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="44"/>
+                                                    <ColumnDefinition Width="230"/>
+                                                    <ColumnDefinition Width="96"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Icon}" Style="{StaticResource IconGlyphStyle}"
+                                                           FontSize="15" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}"/>
+                                                <TextBlock Grid.Column="2" Text="{Binding SizeText}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Location}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+
+                                <StackPanel x:Name="EmptyHint" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            IsHitTestVisible="False" Margin="0,10,0,10">
+                                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="32"
+                                               HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Opacity="0.7"/>
+                                    <TextBlock Text="将文件或文件夹拖到这里" FontSize="15" HorizontalAlignment="Center"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,8,0,0"/>
+                                    <TextBlock Text="也可以点击上方按钮添加" Style="{StaticResource HintTextStyle}"
+                                               HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Grid>
+                    </Border>
+
+                    <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="恢复选项" Style="{StaticResource SectionLabelStyle}" Margin="0,0,0,12"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="130"/>
+                                    <ColumnDefinition Width="180"/>
+                                    <ColumnDefinition Width="170"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0" Margin="0,0,14,0">
+                                    <TextBlock Text="冗余率 (%)" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBox x:Name="RedundancyBox" MaxLength="3" MinHeight="34" Width="96" HorizontalAlignment="Left"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Margin="0,0,14,0">
+                                    <TextBlock Text="块大小" Style="{StaticResource FieldLabelStyle}"/>
+                                    <ComboBox x:Name="BlockSizeCombo" MinHeight="34" HorizontalAlignment="Stretch">
+                                        <ComboBoxItem Content="自动（按文件大小）"/>
+                                        <ComboBoxItem Content="4 KB"/>
+                                        <ComboBoxItem Content="16 KB"/>
+                                        <ComboBoxItem Content="64 KB"/>
+                                        <ComboBoxItem Content="256 KB"/>
+                                        <ComboBoxItem Content="1 MB"/>
+                                        <ComboBoxItem Content="4 MB"/>
+                                        <ComboBoxItem Content="16 MB"/>
+                                    </ComboBox>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2" Margin="0,0,14,0">
+                                    <TextBlock Text="恢复文件数（可选）" Style="{StaticResource FieldLabelStyle}"/>
+                                    <TextBox x:Name="RecoveryFilesBox" MaxLength="2" MinHeight="34" Width="96" HorizontalAlignment="Left"
+                                             ToolTip="留空则由 par2 自动决定，取值范围 1–31"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="3">
+                                    <TextBlock Text="输出 PAR2 文件" Style="{StaticResource FieldLabelStyle}"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="OutputPathBox" MinHeight="34" Grid.Column="0" TextChanged="OutputPathBox_TextChanged"/>
+                                        <Button x:Name="BrowseOutputButton" Content="浏览…" Grid.Column="1"
+                                                Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="BrowseOutputButton_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="CreateBanner" Grid.Row="3" Visibility="Collapsed" CornerRadius="6"
+                            Padding="12,9" Margin="0,12,0,0" BorderThickness="1">
+                        <TextBlock x:Name="CreateBannerText" TextWrapping="Wrap" FontSize="13"/>
+                    </Border>
+
+                    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button x:Name="OpenOutputFolderButton" Content="打开输出位置" Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="0,0,10,0" IsEnabled="False" Click="OpenOutputFolderButton_Click"/>
+                        <Button x:Name="CreateStartButton" Content="创建恢复卷" Style="{StaticResource PrimaryButtonStyle}"
+                                MinWidth="120" Click="CreateStartButton_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ===== Verify panel ===== -->
+                <Grid x:Name="VerifyPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Text="校验文件" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="使用已有的 .par2 恢复卷检查源文件是否完好。" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="PAR2 文件" Style="{StaticResource FieldLabelStyle}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="VerifyPathBox" MinHeight="34" Grid.Column="0"/>
+                                <Button x:Name="VerifyBrowseButton" Content="浏览…" Grid.Column="1"
+                                        Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="VerifyBrowseButton_Click"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,10,0,0"
+                                       Text="提示：可以直接把 .par2 文件（或包含它的文件夹）拖到窗口中。校验只会读取文件，不会改动任何数据。"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="VerifyBanner" Grid.Row="2" Visibility="Collapsed" CornerRadius="6"
+                            Padding="12,9" Margin="0,12,0,0" BorderThickness="1">
+                        <TextBlock x:Name="VerifyBannerText" TextWrapping="Wrap" FontSize="13"/>
+                    </Border>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button x:Name="VerifyStartButton" Content="开始校验" Style="{StaticResource PrimaryButtonStyle}"
+                                MinWidth="120" Click="VerifyStartButton_Click"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ===== Repair panel ===== -->
+                <Grid x:Name="RepairPanel" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0" Margin="0,0,0,14">
+                        <TextBlock Text="修复文件" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="依据 .par2 恢复卷重建损坏或缺失的文件，修复结果会写回原位置。" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                    </StackPanel>
+
+                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+                        <StackPanel>
+                            <TextBlock Text="PAR2 文件" Style="{StaticResource FieldLabelStyle}"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="RepairPathBox" MinHeight="34" Grid.Column="0"/>
+                                <Button x:Name="RepairBrowseButton" Content="浏览…" Grid.Column="1"
+                                        Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="RepairBrowseButton_Click"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,10,0,0"
+                                       Text="提示：可以把 .par2 文件（或包含它的文件夹）拖到窗口中。修复会还原损坏的源文件，原文件会被改名为 .1 等备份保留。"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border x:Name="RepairBanner" Grid.Row="2" Visibility="Collapsed" CornerRadius="6"
+                            Padding="12,9" Margin="0,12,0,0" BorderThickness="1">
+                        <TextBlock x:Name="RepairBannerText" TextWrapping="Wrap" FontSize="13"/>
+                    </Border>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button x:Name="RepairStartButton" Content="开始修复" Style="{StaticResource PrimaryButtonStyle}"
+                                MinWidth="120" Click="RepairStartButton_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Grid>
+
+            <!-- Bottom status + log -->
+            <Border Grid.Row="1" Background="{DynamicResource SurfaceBrush}"
+                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="24,8,24,10">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="StatusText" Grid.Column="0" Text="就绪" FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                   MaxWidth="180" TextTrimming="CharacterEllipsis"/>
+                        <ProgressBar x:Name="TaskProgress" Grid.Column="1" Height="6" Margin="12,0,0,0"
+                                     VerticalAlignment="Center" Minimum="0" Maximum="100" Value="0"/>
+                        <TextBlock x:Name="PercentText" Grid.Column="2" Width="44" TextAlignment="Right" FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="10,0"/>
+                        <Button x:Name="CancelButton" Grid.Column="3" Content="取消" Style="{StaticResource SecondaryButtonStyle}"
+                                Margin="10,0,0,0" Visibility="Collapsed" Click="CancelButton_Click"/>
+                    </Grid>
+
+                    <Expander x:Name="LogExpander" IsExpanded="False" Margin="0,6,0,0">
+                        <Expander.Header>
+                            <TextBlock Text="运行日志" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </Expander.Header>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Button x:Name="CopyLogButton" Grid.Row="0" Content="复制日志" Style="{StaticResource SubtleButtonStyle}"
+                                    HorizontalAlignment="Right" Click="CopyLogButton_Click"/>
+                            <TextBox x:Name="LogTextBox" Grid.Row="1" Height="120" IsReadOnly="True"
+                                     TextWrapping="NoWrap" AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                     FontFamily="Cascadia Mono, Consolas, Courier New" FontSize="12"
+                                     Background="{DynamicResource LogBgBrush}"
+                                     Foreground="{DynamicResource TextPrimaryBrush}"
+                                     BorderBrush="{DynamicResource LogBorderBrush}"/>
+                        </Grid>
+                    </Expander>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>
