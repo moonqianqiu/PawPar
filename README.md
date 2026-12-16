@@ -27,13 +27,20 @@ PawPar 是一个面向 Windows 的现代化 PAR2 恢复工具图形界面，基�
 dotnet build PawPar.slnx -c Release
 ```
 
+`src/` 中只保存源代码。通过根目录 `Directory.Build.props` 的 `UseArtifactsOutput`，所有编译产物与中间文件都会输出到仓库根目录的 `artifacts/`（已被 `.gitignore` 忽略）：
+
+```
+artifacts/bin/PawPar/<Configuration>/   构建输出
+artifacts/obj/PawPar/<Configuration>/   中间文件
+```
+
 ## 发布（框架依赖，体积最小）
 
 ```powershell
 dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained false -o publish
 ```
 
-发布目录中会包含 `PawPar.exe` 以及 `backend\par2.exe`（par2cmdline-turbo 1.5.0）。
+发布目录中会包含 `PawPar.exe` 以及 `backend\par2.exe`（par2cmdline-turbo 1.5.0）。`publish/` 位于仓库根目录（已在 `.gitignore` 中忽略），不会写入 `src/`。
 
 ## 命令行参数
 
@@ -47,6 +54,7 @@ PawPar.exe "D:\data\project"
 
 ```
 assets/backend/       捆绑的 par2cmdline-turbo 后端（GPLv2）与许可证
+Directory.Build.props 将 bin / obj 统一重定向到根目录 artifacts/
 src/PawPar/           WPF 应用源码
   Assets/             应用图标
   Models/             数据模型
@@ -54,6 +62,12 @@ src/PawPar/           WPF 应用源码
   Themes/             浅色 / 深色配色、控件样式与中英文字符串资源
   MainWindow.xaml     主界面
 ```
+
+## 许可证
+
+PawPar 自身源码采用 [Mozilla Public License 2.0 (MPL-2.0)](LICENSE)。
+
+程序捆绑的 [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo) v1.5.0 是独立的第三方可执行程序，仍遵循其自身的 GPL-2.0 许可证，详见 `THIRD-PARTY-NOTICES.md` 与 `assets/backend/COPYING`。
 
 ## 第三方组件
 

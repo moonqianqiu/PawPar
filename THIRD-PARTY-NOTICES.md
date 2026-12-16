@@ -1,5 +1,8 @@
 # Third-party notices
 
+PawPar itself is licensed under the Mozilla Public License 2.0 (MPL-2.0); see `LICENSE`.
+The bundled third-party program below remains under its own license.
+
 ## par2cmdline-turbo 1.5.0
 
 - Project: https://github.com/animetosho/par2cmdline-turbo

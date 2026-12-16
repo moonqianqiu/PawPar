@@ -1,0 +1,7 @@
+<Project>
+  <!-- Keep all build intermediates and outputs outside src/ in the repo-root artifacts/ directory. -->
+  <PropertyGroup>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+  </PropertyGroup>
+</Project>
