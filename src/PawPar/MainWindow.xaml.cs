@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -653,10 +652,8 @@ public partial class MainWindow : Window
         }
     }
 
-    private static readonly Regex VolumeNameRegex = new(@"\.vol\d+[+-]\d+$", RegexOptions.IgnoreCase);
-
     private static bool IsVolumePar2(string path) =>
-        VolumeNameRegex.IsMatch(Path.GetFileNameWithoutExtension(path));
+        SourceFileCollector.IsVolumeStem(Path.GetFileNameWithoutExtension(path));
 
     private static List<string> FindMainPar2InFolder(string folder)
     {
@@ -814,10 +811,7 @@ public partial class MainWindow : Window
             CheckFileExists = true
         };
 
-        if (Directory.Exists(_settings.LastDirectory))
-        {
-            dialog.InitialDirectory = _settings.LastDirectory;
-        }
+        dialog.InitialDirectory = DialogInitialDirectory();
 
         if (dialog.ShowDialog(this) == true)
         {
@@ -838,10 +832,7 @@ public partial class MainWindow : Window
             Multiselect = false
         };
 
-        if (Directory.Exists(_settings.LastDirectory))
-        {
-            dialog.InitialDirectory = _settings.LastDirectory;
-        }
+        dialog.InitialDirectory = DialogInitialDirectory();
 
         if (dialog.ShowDialog(this) == true && !string.IsNullOrEmpty(dialog.FolderName))
         {
@@ -919,15 +910,7 @@ public partial class MainWindow : Window
             dialog.FileName = "recovery.par2";
         }
 
-        var currentDir = Path.GetDirectoryName(rawOutput);
-        if (!string.IsNullOrEmpty(currentDir) && Directory.Exists(currentDir))
-        {
-            dialog.InitialDirectory = currentDir;
-        }
-        else if (Directory.Exists(_settings.LastDirectory))
-        {
-            dialog.InitialDirectory = _settings.LastDirectory;
-        }
+        dialog.InitialDirectory = DialogInitialDirectory(Path.GetDirectoryName(rawOutput));
 
         if (dialog.ShowDialog(this) == true)
         {
@@ -1080,18 +1063,7 @@ public partial class MainWindow : Window
         var included = _scannedSources
             .Where(item => !SourceFileCollector.IsExcludedByOutput(item.FullPath, outputForExclusion))
             .ToList();
-        long totalSize = 0;
-        long maxFile = 0;
-        var sizes = new List<long>(included.Count);
-        foreach (var item in included)
-        {
-            sizes.Add(item.Length);
-            totalSize += item.Length;
-            if (item.Length > maxFile)
-            {
-                maxFile = item.Length;
-            }
-        }
+        var (sizes, totalSize, maxFile) = SummarizeFileSizes(included);
 
         if (_entries.Count == 0)
         {
@@ -1210,6 +1182,16 @@ public partial class MainWindow : Window
             Loc.T("L.EfficiencyEstimate", efficiency));
     }
 
+    private string DialogInitialDirectory(string? preferred = null)
+    {
+        if (!string.IsNullOrEmpty(preferred) && Directory.Exists(preferred))
+        {
+            return preferred;
+        }
+
+        return Directory.Exists(_settings.LastDirectory) ? _settings.LastDirectory : "";
+    }
+
     private void BrowseBaseDirButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog
@@ -1218,15 +1200,7 @@ public partial class MainWindow : Window
             Multiselect = false
         };
 
-        var current = BaseDirBox.Text.Trim().Trim('"');
-        if (current.Length > 0 && Directory.Exists(current))
-        {
-            dialog.InitialDirectory = current;
-        }
-        else if (Directory.Exists(_settings.LastDirectory))
-        {
-            dialog.InitialDirectory = _settings.LastDirectory;
-        }
+        dialog.InitialDirectory = DialogInitialDirectory(BaseDirBox.Text.Trim().Trim('"'));
 
         if (dialog.ShowDialog(this) == true && !string.IsNullOrEmpty(dialog.FolderName))
         {
@@ -1370,18 +1344,7 @@ public partial class MainWindow : Window
         }
 
         var files = sourceItems.Select(item => item.FullPath).ToList();
-        long sourceBytes = 0;
-        long maxFileSize = 0;
-        var fileSizes = new List<long>(sourceItems.Count);
-        foreach (var item in sourceItems)
-        {
-            fileSizes.Add(item.Length);
-            sourceBytes += item.Length;
-            if (item.Length > maxFileSize)
-            {
-                maxFileSize = item.Length;
-            }
-        }
+        var (fileSizes, sourceBytes, maxFileSize) = SummarizeFileSizes(sourceItems);
 
         var runBlockSize = GetSelectedBlockSize();
         if (runBlockSize == 0)
@@ -1565,6 +1528,25 @@ public partial class MainWindow : Window
         UpdateQueueNavText();
     }
 
+    private static (List<long> Sizes, long TotalSize, long MaxFile) SummarizeFileSizes(
+        IReadOnlyList<SourceFileItem> items)
+    {
+        long totalSize = 0;
+        long maxFile = 0;
+        var sizes = new List<long>(items.Count);
+        foreach (var item in items)
+        {
+            sizes.Add(item.Length);
+            totalSize += item.Length;
+            if (item.Length > maxFile)
+            {
+                maxFile = item.Length;
+            }
+        }
+
+        return (sizes, totalSize, maxFile);
+    }
+
     private static bool TryParseOptionalInt(string text, int min, int max, out int value, out string error)
     {
         value = 0;
@@ -1688,10 +1670,7 @@ public partial class MainWindow : Window
             CheckFileExists = true
         };
 
-        if (Directory.Exists(_settings.LastDirectory))
-        {
-            dialog.InitialDirectory = _settings.LastDirectory;
-        }
+        dialog.InitialDirectory = DialogInitialDirectory();
 
         if (dialog.ShowDialog(this) == true)
         {
@@ -1717,10 +1696,7 @@ public partial class MainWindow : Window
             Multiselect = false
         };
 
-        if (Directory.Exists(_settings.LastDirectory))
-        {
-            dialog.InitialDirectory = _settings.LastDirectory;
-        }
+        dialog.InitialDirectory = DialogInitialDirectory();
 
         if (dialog.ShowDialog(this) == true && !string.IsNullOrEmpty(dialog.FolderName))
         {
@@ -1801,28 +1777,14 @@ public partial class MainWindow : Window
         var missing = 0;
         foreach (var target in _verifyTargets.ToList())
         {
-            var directory = Path.GetDirectoryName(target.FullPath);
-            if (string.IsNullOrEmpty(directory) || !File.Exists(target.FullPath))
+            var task = CreateVerifyTask(target.FullPath, target.Name, autoRepair);
+            if (task is null)
             {
                 missing++;
                 continue;
             }
 
-            batch.Add(new QueueTask
-            {
-                Kind = QueueTaskKind.Verify,
-                Request = new Par2RunRequest
-                {
-                    Operation = Par2Operation.Verify,
-                    BackendPath = BackendLocator.Par2Path,
-                    WorkingDirectory = directory,
-                    Arguments = SourceFileCollector.BuildTargetArguments("verify", target.FullPath)
-                },
-                Par2Path = target.FullPath,
-                Title = target.Name,
-                AutoRepair = autoRepair
-            });
-
+            batch.Add(task);
             _verifyTargets.Remove(target);
         }
 
@@ -1863,27 +1825,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void InsertPendingTaskFirst(QueueTask task)
-    {
-        var index = -1;
-        for (var i = 0; i < _queue.Count; i++)
-        {
-            if (_queue[i].State == QueueTaskState.Pending)
-            {
-                index = i;
-                break;
-            }
-        }
-
-        if (index >= 0)
-        {
-            _queue.Insert(index, task);
-        }
-        else
-        {
-            _queue.Add(task);
-        }
-    }
+    private void InsertPendingTaskFirst(QueueTask task) => InsertPendingBatchFirst([task]);
 
     private void InsertPendingBatchFirst(IReadOnlyList<QueueTask> tasks)
     {
@@ -1903,20 +1845,20 @@ public partial class MainWindow : Window
             {
                 _queue.Add(task);
             }
+
+            return;
         }
-        else
+
+        for (var i = 0; i < tasks.Count; i++)
         {
-            for (var i = 0; i < tasks.Count; i++)
-            {
-                _queue.Insert(index + i, tasks[i]);
-            }
+            _queue.Insert(index + i, tasks[i]);
         }
     }
 
     /// <summary>Build a repair task for a damaged verify result and place it as the next pending task.</summary>
     private QueueTask? TryCreateRepairTask(QueueTask source)
     {
-        var repair = CreateRepairTask(source);
+        var repair = CreateRepairTask(source.Par2Path, source.Title);
         if (repair is not null)
         {
             InsertPendingTaskFirst(repair);
@@ -1926,55 +1868,53 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Build a repair task for a damaged verify result without touching the queue.</summary>
-    private static QueueTask? CreateRepairTask(QueueTask source)
+    private static QueueTask? CreateRepairTask(string par2Path, string title) =>
+        CreateTargetTask(Par2Operation.Repair, QueueTaskKind.Repair, par2Path, title);
+
+    /// <summary>Build a follow-up verify task for a successful repair and place it as the next pending task.</summary>
+    private QueueTask? TryCreateVerifyTask(QueueTask source)
     {
-        var directory = Path.GetDirectoryName(source.Par2Path);
-        if (string.IsNullOrEmpty(directory) || !File.Exists(source.Par2Path))
+        var verify = CreateVerifyTask(source.Par2Path, source.Title);
+        if (verify is not null)
+        {
+            InsertPendingTaskFirst(verify);
+        }
+
+        return verify;
+    }
+
+    private static QueueTask? CreateVerifyTask(string par2Path, string title, bool autoRepair = false) =>
+        CreateTargetTask(Par2Operation.Verify, QueueTaskKind.Verify, par2Path, title, autoRepair);
+
+    private static QueueTask? CreateTargetTask(
+        Par2Operation operation,
+        QueueTaskKind kind,
+        string par2Path,
+        string title,
+        bool autoRepair = false)
+    {
+        var directory = Path.GetDirectoryName(par2Path);
+        if (string.IsNullOrEmpty(directory) || !File.Exists(par2Path))
         {
             return null;
         }
 
         return new QueueTask
         {
-            Kind = QueueTaskKind.Repair,
+            Kind = kind,
             Request = new Par2RunRequest
             {
-                Operation = Par2Operation.Repair,
+                Operation = operation,
                 BackendPath = BackendLocator.Par2Path,
                 WorkingDirectory = directory,
-                Arguments = SourceFileCollector.BuildTargetArguments("repair", source.Par2Path)
+                Arguments = SourceFileCollector.BuildTargetArguments(
+                    operation == Par2Operation.Repair ? "repair" : "verify",
+                    par2Path)
             },
-            Par2Path = source.Par2Path,
-            Title = source.Title
+            Par2Path = par2Path,
+            Title = title,
+            AutoRepair = autoRepair
         };
-    }
-
-    /// <summary>Build a follow-up verify task for a successful repair and place it as the next pending task.</summary>
-    private QueueTask? TryCreateVerifyTask(QueueTask source)
-    {
-        var directory = Path.GetDirectoryName(source.Par2Path);
-        if (string.IsNullOrEmpty(directory) || !File.Exists(source.Par2Path))
-        {
-            return null;
-        }
-
-        var verify = new QueueTask
-        {
-            Kind = QueueTaskKind.Verify,
-            Request = new Par2RunRequest
-            {
-                Operation = Par2Operation.Verify,
-                BackendPath = BackendLocator.Par2Path,
-                WorkingDirectory = directory,
-                Arguments = SourceFileCollector.BuildTargetArguments("verify", source.Par2Path)
-            },
-            Par2Path = source.Par2Path,
-            Title = source.Title,
-            AutoRepair = false
-        };
-
-        InsertPendingTaskFirst(verify);
-        return verify;
     }
 
     // ---------- Queue page ----------
@@ -2011,24 +1951,8 @@ public partial class MainWindow : Window
         QueueRepairNowButton.IsEnabled = !IsBusy && selected.Any(IsRepairableVerify);
     }
 
-    private List<QueueTask> GetSelectedQueueTasks()
-    {
-        var result = new List<QueueTask>();
-        if (QueueListView?.SelectedItems is null)
-        {
-            return result;
-        }
-
-        foreach (var item in QueueListView.SelectedItems)
-        {
-            if (item is QueueTask task)
-            {
-                result.Add(task);
-            }
-        }
-
-        return result;
-    }
+    private List<QueueTask> GetSelectedQueueTasks() =>
+        QueueListView?.SelectedItems?.OfType<QueueTask>().ToList() ?? new List<QueueTask>();
 
     private static bool IsRepairableVerify(QueueTask? task) =>
         task is { Kind: QueueTaskKind.Verify, State: QueueTaskState.Warning } &&
@@ -2092,7 +2016,7 @@ public partial class MainWindow : Window
         }
 
         foreach (var task in _queue
-                     .Where(t => t.State != QueueTaskState.Pending && t.State != QueueTaskState.Running)
+                     .Where(t => t.State is not (QueueTaskState.Pending or QueueTaskState.Running))
                      .ToList())
         {
             _queue.Remove(task);
@@ -2121,7 +2045,7 @@ public partial class MainWindow : Window
         var repairs = new List<QueueTask>();
         foreach (var source in sources)
         {
-            var repair = CreateRepairTask(source);
+            var repair = CreateRepairTask(source.Par2Path, source.Title);
             if (repair is not null)
             {
                 repairs.Add(repair);
@@ -2224,13 +2148,7 @@ public partial class MainWindow : Window
 
                 if (outcome.FollowUp is { State: QueueTaskState.Pending } followUp && _queue.Contains(followUp))
                 {
-                    var rest = pending.ToArray();
-                    pending.Clear();
-                    pending.Enqueue(followUp);
-                    foreach (var item in rest)
-                    {
-                        pending.Enqueue(item);
-                    }
+                    pending = new Queue<QueueTask>(pending.Prepend(followUp));
                 }
             }
         }
@@ -2251,25 +2169,11 @@ public partial class MainWindow : Window
         }
 
         var par2 = _lastPar2Path;
-        var directory = Path.GetDirectoryName(par2);
-        if (string.IsNullOrEmpty(directory))
+        var verify = CreateVerifyTask(par2, Path.GetFileName(par2));
+        if (verify is null)
         {
             return;
         }
-
-        var verify = new QueueTask
-        {
-            Kind = QueueTaskKind.Verify,
-            Request = new Par2RunRequest
-            {
-                Operation = Par2Operation.Verify,
-                BackendPath = BackendLocator.Par2Path,
-                WorkingDirectory = directory,
-                Arguments = SourceFileCollector.BuildTargetArguments("verify", par2)
-            },
-            Par2Path = par2,
-            Title = Path.GetFileName(par2)
-        };
 
         InsertPendingTaskFirst(verify);
         QueueNav.IsChecked = true;
@@ -2453,8 +2357,9 @@ public partial class MainWindow : Window
         {
             TaskProgress.IsIndeterminate = false;
             TaskProgress.Value = percent;
-            PercentText.Text = percent.ToString("0") + "%";
-            task.SetDetailText(percent.ToString("0") + "%");
+            var percentText = percent.ToString("0") + "%";
+            PercentText.Text = percentText;
+            task.SetDetailText(percentText);
         }
         else
         {
@@ -2506,11 +2411,7 @@ public partial class MainWindow : Window
             };
             task.SetState(QueueTaskState.Error, statusKey);
             task.SetDetailKey(result.PreflightKey!, result.PreflightArgs);
-            var cleanupNote = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true);
-            if (cleanupNote.Length > 0)
-            {
-                task.SetDetailText(task.Detail + " · " + cleanupNote);
-            }
+            AppendDetailNote(task, CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true));
 
             StatusText.Text = Loc.T(statusTextKey);
             return null;
@@ -2520,11 +2421,7 @@ public partial class MainWindow : Window
         {
             task.SetState(QueueTaskState.Error, "L.QStatusFailed");
             task.SetDetailText(result.Error);
-            var cleanupNote = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true);
-            if (cleanupNote.Length > 0)
-            {
-                task.SetDetailText(task.Detail + " · " + cleanupNote);
-            }
+            AppendDetailNote(task, CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true));
 
             StatusText.Text = Loc.T("L.StatusStartFailed");
             SetLogVisible(true);
@@ -2546,8 +2443,7 @@ public partial class MainWindow : Window
                 {
                     _lastPar2Path = task.Par2Path;
                     StatusText.Text = Loc.T("L.StatusCreateDone");
-                    TaskProgress.Value = 100;
-                    PercentText.Text = "100%";
+                    MarkProgressComplete();
 
                     var detail = Loc.T("L.QDetailCreateDone");
                     var stats = Par2OutputParser.ParseCreateStats(result.Log);
@@ -2596,8 +2492,7 @@ public partial class MainWindow : Window
                     case 0:
                         task.SetState(QueueTaskState.Success, "L.QStatusVerifyOk");
                         StatusText.Text = Loc.T("L.StatusVerifyDone");
-                        TaskProgress.Value = 100;
-                        PercentText.Text = "100%";
+                        MarkProgressComplete();
                         break;
                     case 1:
                         task.SetState(QueueTaskState.Warning, "L.QStatusNeedsRepair");
@@ -2626,11 +2521,7 @@ public partial class MainWindow : Window
 
                 if (!string.IsNullOrEmpty(task.PendingVolumeCleanupPar2Path))
                 {
-                    var cleanupSummary = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: result.ExitCode == 0);
-                    if (cleanupSummary.Length > 0)
-                    {
-                        task.SetDetailText(task.Detail + " · " + cleanupSummary);
-                    }
+                    AppendDetailNote(task, CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: result.ExitCode == 0));
                 }
 
                 if (result.ExitCode == 1 && task.AutoRepair)
@@ -2693,8 +2584,7 @@ public partial class MainWindow : Window
                     task.SetState(QueueTaskState.Success, "L.QStatusRepaired");
                     task.SetDetailText(detail);
                     StatusText.Text = Loc.T("L.StatusRepairDone");
-                    TaskProgress.Value = 100;
-                    PercentText.Text = "100%";
+                    MarkProgressComplete();
                     followUp = verify;
                 }
                 else if (result.ExitCode == 2)
@@ -2721,6 +2611,20 @@ public partial class MainWindow : Window
         }
 
         return followUp;
+    }
+
+    private void MarkProgressComplete()
+    {
+        TaskProgress.Value = 100;
+        PercentText.Text = "100%";
+    }
+
+    private static void AppendDetailNote(QueueTask task, string note)
+    {
+        if (note.Length > 0)
+        {
+            task.SetDetailText(task.Detail + " · " + note);
+        }
     }
 
     private static string RunBackupCleanup(RepairCleanupContext context, VerifyReport report)

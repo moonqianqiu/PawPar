@@ -52,6 +52,18 @@ public static class Par2OutputParser
         ["Creating"] = "L.PhaseCreating"
     };
 
+    private static readonly (string Prefix, string Key)[] PhrasePhases =
+    [
+        ("Computing Reed Solomon matrix", "L.PhaseMatrix"),
+        ("Writing recovery packets", "L.PhaseWriteRecovery"),
+        ("Writing verification packets", "L.PhaseWriteVerification"),
+        ("Writing recovered data", "L.PhaseWriteRecovered"),
+        ("Verifying source files", "L.PhaseVerifyingSource"),
+        ("Verifying repaired files", "L.PhaseVerifyingRepaired"),
+        ("Scanning extra files", "L.PhaseScanningExtra"),
+        ("Opening:", "L.PhaseOpening")
+    ];
+
     public static Par2Progress? TryParse(string line)
     {
         var match = ProgressRegex.Match(line);
@@ -73,44 +85,12 @@ public static class Par2OutputParser
         }
 
         var trimmed = line.Trim();
-        if (StartsWith(trimmed, "Computing Reed Solomon matrix"))
+        foreach (var (prefix, key) in PhrasePhases)
         {
-            return new Par2Progress(Loc.T("L.PhaseMatrix"), null);
-        }
-
-        if (StartsWith(trimmed, "Writing recovery packets"))
-        {
-            return new Par2Progress(Loc.T("L.PhaseWriteRecovery"), null);
-        }
-
-        if (StartsWith(trimmed, "Writing verification packets"))
-        {
-            return new Par2Progress(Loc.T("L.PhaseWriteVerification"), null);
-        }
-
-        if (StartsWith(trimmed, "Writing recovered data"))
-        {
-            return new Par2Progress(Loc.T("L.PhaseWriteRecovered"), null);
-        }
-
-        if (StartsWith(trimmed, "Verifying source files"))
-        {
-            return new Par2Progress(Loc.T("L.PhaseVerifyingSource"), null);
-        }
-
-        if (StartsWith(trimmed, "Verifying repaired files"))
-        {
-            return new Par2Progress(Loc.T("L.PhaseVerifyingRepaired"), null);
-        }
-
-        if (StartsWith(trimmed, "Scanning extra files"))
-        {
-            return new Par2Progress(Loc.T("L.PhaseScanningExtra"), null);
-        }
-
-        if (StartsWith(trimmed, "Opening:"))
-        {
-            return new Par2Progress(Loc.T("L.PhaseOpening"), null);
+            if (StartsWith(trimmed, prefix))
+            {
+                return new Par2Progress(Loc.T(key), null);
+            }
         }
 
         return null;
@@ -133,7 +113,7 @@ public static class Par2OutputParser
         var found = false;
         foreach (var rawLine in log.Split('\n'))
         {
-            var line = rawLine.Trim().TrimEnd('\r');
+            var line = rawLine.Trim();
             if (line.Length == 0)
             {
                 continue;
@@ -249,7 +229,7 @@ public static class Par2OutputParser
 
         foreach (var rawLine in log.Split('\n'))
         {
-            var line = rawLine.Trim().TrimEnd('\r');
+            var line = rawLine.Trim();
             if (line.Length == 0)
             {
                 continue;

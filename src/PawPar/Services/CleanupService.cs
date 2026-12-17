@@ -12,7 +12,6 @@ namespace PawPar.Services;
 public static class CleanupService
 {
     private static readonly Regex BackupSuffixRegex = new(@"\.\d+$", RegexOptions.Compiled);
-    private static readonly Regex VolumeSuffixRegex = new(@"\.vol\d+[+-]\d+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     public static HashSet<string> SnapshotBackupLikeFiles(string directory)
     {
@@ -59,7 +58,7 @@ public static class CleanupService
                 continue;
             }
 
-            if (!IsSameOrChild(targetFull, par2Directory) || !File.Exists(targetFull))
+            if (!SourceFileCollector.IsSameOrChild(targetFull, par2Directory) || !File.Exists(targetFull))
             {
                 continue;
             }
@@ -120,7 +119,7 @@ public static class CleanupService
             }
 
             var stem = Path.GetFileNameWithoutExtension(full);
-            var baseName = VolumeSuffixRegex.Replace(stem, "");
+            var baseName = SourceFileCollector.StripVolumeSuffix(stem);
             foreach (var file in Directory.EnumerateFiles(directory, "*.par2"))
             {
                 var name = Path.GetFileName(file);
@@ -132,7 +131,7 @@ public static class CleanupService
                 var fileStem = Path.GetFileNameWithoutExtension(name);
                 if (string.Equals(fileStem, baseName, StringComparison.OrdinalIgnoreCase) ||
                     (fileStem.StartsWith(baseName + ".vol", StringComparison.OrdinalIgnoreCase) &&
-                     VolumeSuffixRegex.IsMatch(fileStem)))
+                     SourceFileCollector.IsVolumeStem(fileStem)))
                 {
                     result.Add(Path.GetFullPath(file));
                 }
@@ -211,13 +210,7 @@ public static class CleanupService
 
     public static string DeleteAndSummarize(IEnumerable<string> paths, bool useRecycleBin)
     {
-        var distinct = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (distinct.Count == 0)
-        {
-            return "";
-        }
-
-        var (deleted, failed) = DeleteFiles(distinct, useRecycleBin);
+        var (deleted, failed) = DeleteFiles(paths, useRecycleBin);
         if (deleted == 0 && failed == 0)
         {
             return "";
@@ -258,14 +251,5 @@ public static class CleanupService
         }
 
         return DeleteAndSummarize(FindRecoveryVolumes(par2Path), useRecycleBin);
-    }
-
-    private static bool IsSameOrChild(string path, string root)
-    {
-        static string Normalize(string value) =>
-            Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-
-        return Normalize(path).StartsWith(Normalize(root), StringComparison.OrdinalIgnoreCase);
     }
 }

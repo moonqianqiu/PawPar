@@ -181,8 +181,12 @@ public static class SourceFileCollector
 
         var stem = Path.GetFileNameWithoutExtension(name);
         return stem.StartsWith(outputBase + ".vol", StringComparison.OrdinalIgnoreCase) &&
-               VolumeSuffixRegex.IsMatch(stem);
+               IsVolumeStem(stem);
     }
+
+    public static bool IsVolumeStem(string stem) => VolumeSuffixRegex.IsMatch(stem);
+
+    public static string StripVolumeSuffix(string stem) => VolumeSuffixRegex.Replace(stem, "");
 
     public static string? FindCommonRoot(IReadOnlyList<string> files)
     {
