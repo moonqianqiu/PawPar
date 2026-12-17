@@ -5,7 +5,7 @@ namespace PawPar.Services;
 
 public sealed class AppSettings
 {
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
     public const int DefaultRecoveryFileCount = 0; // 0 = automatic
 
     public int SettingsVersion { get; set; }
@@ -18,6 +18,8 @@ public sealed class AppSettings
     public bool CleanupBackups { get; set; }
     public bool CleanupRecoveryVolumes { get; set; }
     public bool CleanupUseRecycleBin { get; set; }
+    public bool VerifyAutoRepair { get; set; }
+    public bool VerifyAfterRepair { get; set; }
 }
 
 public static class SettingsService

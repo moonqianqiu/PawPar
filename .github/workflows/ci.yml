@@ -26,3 +26,6 @@ jobs:
 
       - name: Build
         run: dotnet build PawPar.slnx -c Release --nologo
+
+      - name: Test
+        run: dotnet test PawPar.slnx -c Release --no-build --nologo

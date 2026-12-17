@@ -459,9 +459,14 @@
                     </Border>
 
                     <Grid Grid.Row="3" Margin="0,12,0,0">
-                        <CheckBox x:Name="VerifyAutoRepairCheck" Content="{DynamicResource L.VerifyAutoRepair}"
-                                  ToolTip="{DynamicResource L.TipVerifyAutoRepair}"
-                                  VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <CheckBox x:Name="VerifyAutoRepairCheck" Content="{DynamicResource L.VerifyAutoRepair}"
+                                      ToolTip="{DynamicResource L.TipVerifyAutoRepair}"
+                                      Checked="VerifyAutoRepairCheck_Changed" Unchecked="VerifyAutoRepairCheck_Changed"/>
+                            <CheckBox x:Name="VerifyAfterRepairCheck" Content="{DynamicResource L.VerifyAfterRepair}"
+                                      ToolTip="{DynamicResource L.TipVerifyAfterRepair}" Margin="18,0,0,0"
+                                      Checked="VerifyAfterRepairCheck_Changed" Unchecked="VerifyAfterRepairCheck_Changed"/>
+                        </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                             <Button x:Name="VerifyQueueButton" Content="{DynamicResource L.VerifyEnqueue}" Style="{StaticResource SecondaryButtonStyle}"
                                     MinWidth="120" Click="VerifyQueueButton_Click"/>
@@ -527,7 +532,7 @@
                             <Grid Grid.Row="2">
                                 <ListView x:Name="QueueListView" BorderThickness="0" Background="Transparent"
                                           ItemContainerStyle="{StaticResource FileListItemStyle}"
-                                          SelectionMode="Single" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                           SelectionChanged="QueueListView_SelectionChanged">
                                     <ListView.ItemTemplate>
                                         <DataTemplate>

@@ -89,6 +89,8 @@ public partial class MainWindow : Window
         CleanupBackupsCheck.IsChecked = _settings.CleanupBackups;
         CleanupVolumesCheck.IsChecked = _settings.CleanupRecoveryVolumes;
         CleanupRecycleCheck.IsChecked = _settings.CleanupUseRecycleBin;
+        VerifyAutoRepairCheck.IsChecked = _settings.VerifyAutoRepair;
+        VerifyAfterRepairCheck.IsChecked = _settings.VerifyAfterRepair;
 
         ThemeManager.EffectiveThemeChanged += ThemeManager_EffectiveThemeChanged;
 
@@ -160,6 +162,22 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        var pendingCount = _queue.Count(t => t.State == QueueTaskState.Pending);
+        if (pendingCount > 0)
+        {
+            var choice = MessageBox.Show(
+                this,
+                Loc.T("L.ConfirmExitPending", pendingCount),
+                Loc.T("L.ConfirmExitTitle"),
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (choice != MessageBoxResult.Yes)
+            {
+                e.Cancel = true;
+                return;
+            }
+        }
+
         _settings.Theme = ThemeManager.Current.ToString();
         _settings.Language = Loc.Language;
         SettingsService.Save(_settings);
@@ -315,6 +333,40 @@ public partial class MainWindow : Window
         _settings.CleanupBackups = CleanupBackupsCheck.IsChecked == true;
         _settings.CleanupRecoveryVolumes = CleanupVolumesCheck.IsChecked == true;
         _settings.CleanupUseRecycleBin = CleanupRecycleCheck.IsChecked == true;
+        SettingsService.Save(_settings);
+    }
+
+    private void VerifyAutoRepairCheck_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_initializing || VerifyAutoRepairCheck is null)
+        {
+            return;
+        }
+
+        var value = VerifyAutoRepairCheck.IsChecked == true;
+        if (_settings.VerifyAutoRepair == value)
+        {
+            return;
+        }
+
+        _settings.VerifyAutoRepair = value;
+        SettingsService.Save(_settings);
+    }
+
+    private void VerifyAfterRepairCheck_Changed(object? sender, RoutedEventArgs e)
+    {
+        if (_initializing || VerifyAfterRepairCheck is null)
+        {
+            return;
+        }
+
+        var value = VerifyAfterRepairCheck.IsChecked == true;
+        if (_settings.VerifyAfterRepair == value)
+        {
+            return;
+        }
+
+        _settings.VerifyAfterRepair = value;
         SettingsService.Save(_settings);
     }
 
@@ -1966,13 +2018,25 @@ public partial class MainWindow : Window
     /// <summary>Build a repair task for a damaged verify result and place it as the next pending task.</summary>
     private QueueTask? TryCreateRepairTask(QueueTask source)
     {
+        var repair = CreateRepairTask(source);
+        if (repair is not null)
+        {
+            InsertPendingTaskFirst(repair);
+        }
+
+        return repair;
+    }
+
+    /// <summary>Build a repair task for a damaged verify result without touching the queue.</summary>
+    private static QueueTask? CreateRepairTask(QueueTask source)
+    {
         var directory = Path.GetDirectoryName(source.Par2Path);
         if (string.IsNullOrEmpty(directory) || !File.Exists(source.Par2Path))
         {
             return null;
         }
 
-        var repair = new QueueTask
+        return new QueueTask
         {
             Kind = QueueTaskKind.Repair,
             Request = new Par2RunRequest
@@ -1985,9 +2049,34 @@ public partial class MainWindow : Window
             Par2Path = source.Par2Path,
             Title = source.Title
         };
+    }
 
-        InsertPendingTaskFirst(repair);
-        return repair;
+    /// <summary>Build a follow-up verify task for a successful repair and place it as the next pending task.</summary>
+    private QueueTask? TryCreateVerifyTask(QueueTask source)
+    {
+        var directory = Path.GetDirectoryName(source.Par2Path);
+        if (string.IsNullOrEmpty(directory) || !File.Exists(source.Par2Path))
+        {
+            return null;
+        }
+
+        var verify = new QueueTask
+        {
+            Kind = QueueTaskKind.Verify,
+            Request = new Par2RunRequest
+            {
+                Operation = Par2Operation.Verify,
+                BackendPath = BackendLocator.Par2Path,
+                WorkingDirectory = directory,
+                Arguments = new List<string> { "verify", "--", Path.GetFileName(source.Par2Path) }
+            },
+            Par2Path = source.Par2Path,
+            Title = source.Title,
+            AutoRepair = false
+        };
+
+        InsertPendingTaskFirst(verify);
+        return verify;
     }
 
     // ---------- Queue page ----------
@@ -2014,19 +2103,39 @@ public partial class MainWindow : Window
 
         var hasPending = _queue.Any(t => t.State == QueueTaskState.Pending);
         var hasFinished = _queue.Any(t => t.State != QueueTaskState.Pending && t.State != QueueTaskState.Running);
-        var selected = QueueListView.SelectedItem as QueueTask;
+        var selected = GetSelectedQueueTasks();
 
         QueueEmptyHint.Visibility = _queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         StartQueueButton.IsEnabled = !_running && !_queueLoopActive && hasPending;
-        RemoveQueueButton.IsEnabled = !_running && selected is { State: not QueueTaskState.Running };
+        RemoveQueueButton.IsEnabled = !_running && selected.Any(t => t.State != QueueTaskState.Running);
         ClearFinishedButton.IsEnabled = !_running && hasFinished;
 
-        var canRepair = !_running &&
-            selected is { Kind: QueueTaskKind.Verify, State: QueueTaskState.Warning } &&
-            !string.IsNullOrEmpty(selected.Par2Path) &&
-            File.Exists(selected.Par2Path);
-        QueueRepairNowButton.IsEnabled = canRepair;
+        QueueRepairNowButton.IsEnabled = !_running && selected.Any(IsRepairableVerify);
     }
+
+    private List<QueueTask> GetSelectedQueueTasks()
+    {
+        var result = new List<QueueTask>();
+        if (QueueListView?.SelectedItems is null)
+        {
+            return result;
+        }
+
+        foreach (var item in QueueListView.SelectedItems)
+        {
+            if (item is QueueTask task)
+            {
+                result.Add(task);
+            }
+        }
+
+        return result;
+    }
+
+    private static bool IsRepairableVerify(QueueTask? task) =>
+        task is { Kind: QueueTaskKind.Verify, State: QueueTaskState.Warning } &&
+        !string.IsNullOrEmpty(task.Par2Path) &&
+        File.Exists(task.Par2Path);
 
     private void QueueListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -2065,9 +2174,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (QueueListView.SelectedItem is QueueTask { State: not QueueTaskState.Running } task)
+        var toRemove = GetSelectedQueueTasks()
+            .Where(t => t.State != QueueTaskState.Running)
+            .ToList();
+        foreach (var item in toRemove)
         {
-            _queue.Remove(task);
+            _queue.Remove(item);
         }
 
         UpdateQueueControls();
@@ -2099,22 +2211,36 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (QueueListView.SelectedItem is not QueueTask { Kind: QueueTaskKind.Verify, State: QueueTaskState.Warning } source)
+        var selected = new HashSet<QueueTask>(GetSelectedQueueTasks());
+        var sources = _queue
+            .Where(t => selected.Contains(t) && IsRepairableVerify(t))
+            .ToList();
+        if (sources.Count == 0)
         {
             return;
         }
 
-        var repair = TryCreateRepairTask(source);
-        if (repair is null)
+        var repairs = new List<QueueTask>();
+        foreach (var source in sources)
+        {
+            var repair = CreateRepairTask(source);
+            if (repair is not null)
+            {
+                repairs.Add(repair);
+            }
+        }
+
+        if (repairs.Count == 0)
         {
             return;
         }
 
-        QueueListView.SelectedItem = repair;
-        QueueListView.ScrollIntoView(repair);
+        InsertPendingBatchFirst(repairs);
+        QueueListView.SelectedItem = repairs[0];
+        QueueListView.ScrollIntoView(repairs[0]);
         UpdateQueueControls();
         UpdateQueueNavText();
-        _ = RunTasksAsync(new[] { repair });
+        _ = RunTasksAsync(repairs);
     }
 
     private void StartQueueButton_Click(object sender, RoutedEventArgs e)
@@ -2360,6 +2486,7 @@ public partial class MainWindow : Window
         VerifyQueueButton.IsEnabled = !running;
         VerifyRunButton.IsEnabled = !running;
         VerifyAutoRepairCheck.IsEnabled = !running;
+        VerifyAfterRepairCheck.IsEnabled = !running;
         CreateNav.IsEnabled = !running;
         VerifyNav.IsEnabled = !running;
         QueueNav.IsEnabled = !running;
@@ -2550,6 +2677,11 @@ public partial class MainWindow : Window
                     StatusText.Text = Loc.T("L.StatusRepairDone");
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
+
+                    if (_settings.VerifyAfterRepair)
+                    {
+                        followUp = TryCreateVerifyTask(task);
+                    }
                 }
                 else if (result.ExitCode == 2)
                 {

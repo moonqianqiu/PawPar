@@ -76,9 +76,11 @@
     <sys:String x:Key="L.RunNow">Run now</sys:String>
     <sys:String x:Key="L.VerifyAutoRepair">Auto-repair if damaged</sys:String>
     <sys:String x:Key="L.TipVerifyAutoRepair">When verification finds repairable damage, a repair task is added automatically and runs right after that verification</sys:String>
+    <sys:String x:Key="L.VerifyAfterRepair">Re-verify after repair</sys:String>
+    <sys:String x:Key="L.TipVerifyAfterRepair">After a successful repair, a verification task is added automatically to confirm all files are restored (applies to every repair task)</sys:String>
 
     <!-- Queue page -->
-    <sys:String x:Key="L.QueueSubtitle">Run create, verify and repair tasks one at a time in order. Select a finished task to see its result details.</sys:String>
+    <sys:String x:Key="L.QueueSubtitle">Run create, verify and repair tasks one at a time in order. Use Ctrl / Shift to select multiple tasks for batch removal or repair; select a finished task to see its result details.</sys:String>
     <sys:String x:Key="L.StartQueue">Start queue</sys:String>
     <sys:String x:Key="L.RepairSelected">Repair selected</sys:String>
     <sys:String x:Key="L.ClearFinished">Clear finished</sys:String>
@@ -245,4 +247,6 @@
     <sys:String x:Key="L.CleanupDoneRecycled">Cleaned up {0} file(s) (moved to Recycle Bin)</sys:String>
     <sys:String x:Key="L.CleanupDoneFailed">Cleaned up {0} file(s), {1} failed</sys:String>
     <sys:String x:Key="L.CleanupDoneRecycledFailed">Cleaned up {0} file(s) (moved to Recycle Bin), {1} failed</sys:String>
+    <sys:String x:Key="L.ConfirmExitTitle">Waiting tasks remain</sys:String>
+    <sys:String x:Key="L.ConfirmExitPending">There are {0} waiting task(s) left in the queue. They will not be kept after exit. Exit anyway?</sys:String>
 </ResourceDictionary>

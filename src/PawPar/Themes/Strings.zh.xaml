@@ -76,9 +76,11 @@
     <sys:String x:Key="L.RunNow">立即执行</sys:String>
     <sys:String x:Key="L.VerifyAutoRepair">损坏时自动修复</sys:String>
     <sys:String x:Key="L.TipVerifyAutoRepair">校验发现可修复的损坏时，自动追加修复任务并紧随该次校验执行</sys:String>
+    <sys:String x:Key="L.VerifyAfterRepair">修复后自动复验</sys:String>
+    <sys:String x:Key="L.TipVerifyAfterRepair">修复成功后自动追加一次校验，确认文件已完全恢复（对所有修复任务生效）</sys:String>
 
     <!-- Queue page -->
-    <sys:String x:Key="L.QueueSubtitle">按顺序逐个执行创建、校验与修复任务；选中已完成的任务可查看结果详情。</sys:String>
+    <sys:String x:Key="L.QueueSubtitle">按顺序逐个执行创建、校验与修复任务；按住 Ctrl / Shift 可多选，批量移除或修复；选中已完成的任务可查看结果详情。</sys:String>
     <sys:String x:Key="L.StartQueue">开始队列</sys:String>
     <sys:String x:Key="L.RepairSelected">修复选中项</sys:String>
     <sys:String x:Key="L.ClearFinished">清空已完成</sys:String>
@@ -245,4 +247,6 @@
     <sys:String x:Key="L.CleanupDoneRecycled">已清理 {0} 个文件（已移至回收站）</sys:String>
     <sys:String x:Key="L.CleanupDoneFailed">已清理 {0} 个文件，{1} 个未能删除</sys:String>
     <sys:String x:Key="L.CleanupDoneRecycledFailed">已清理 {0} 个文件（已移至回收站），{1} 个未能删除</sys:String>
+    <sys:String x:Key="L.ConfirmExitTitle">还有等待任务</sys:String>
+    <sys:String x:Key="L.ConfirmExitPending">队列中还有 {0} 个等待任务，退出后不会保留。仍要退出吗？</sys:String>
 </ResourceDictionary>
