@@ -31,13 +31,14 @@ public partial class MainWindow : Window
         bool DeleteVolumes,
         bool UseRecycleBin);
 
-    private sealed record CreateRunContext(long SourceBytes);
-
     private readonly AppSettings _settings;
     private readonly ObservableCollection<TargetEntry> _entries = new();
+    private readonly ObservableCollection<VerifyTargetEntry> _verifyTargets = new();
+    private readonly ObservableCollection<QueueTask> _queue = new();
     private readonly Par2Runner _runner = new();
     private CancellationTokenSource? _cts;
     private bool _running;
+    private bool _queueLoopActive;
     private bool _initializing;
     private bool _settingOutputPath;
     private bool _outputPathEdited;
@@ -55,6 +56,8 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         FileListView.ItemsSource = _entries;
+        VerifyTargetListView.ItemsSource = _verifyTargets;
+        QueueListView.ItemsSource = _queue;
 
         ThemeCombo.SelectedIndex = ThemeManager.Current switch
         {
@@ -92,6 +95,9 @@ public partial class MainWindow : Window
         CreateNav.IsChecked = true;
         _initializing = false;
         RefreshCreateSummary();
+        RefreshVerifyTargets();
+        UpdateQueueControls();
+        UpdateQueueNavText();
 
         if (initialPaths is { Length: > 0 })
         {
@@ -223,8 +229,13 @@ public partial class MainWindow : Window
     private void ApplyLanguage()
     {
         HideAllBanners();
-        VerifyResultView.RefreshLanguage();
-        RepairResultView.RefreshLanguage();
+        QueueResultView.RefreshLanguage();
+        foreach (var task in _queue)
+        {
+            task.RefreshText();
+        }
+
+        UpdateQueueNavText();
         UpdateBackendInfo();
         UpdateEstimate();
         if (!_running)
@@ -318,15 +329,24 @@ public partial class MainWindow : Window
 
         _mode = CreateNav.IsChecked == true ? 0
             : VerifyNav.IsChecked == true ? 1
-            : RepairNav.IsChecked == true ? 2
+            : QueueNav.IsChecked == true ? 2
             : 3;
         CreatePanel.Visibility = _mode == 0 ? Visibility.Visible : Visibility.Collapsed;
         VerifyPanel.Visibility = _mode == 1 ? Visibility.Visible : Visibility.Collapsed;
-        RepairPanel.Visibility = _mode == 2 ? Visibility.Visible : Visibility.Collapsed;
+        QueuePanel.Visibility = _mode == 2 ? Visibility.Visible : Visibility.Collapsed;
         SettingsPanel.Visibility = _mode == 3 ? Visibility.Visible : Visibility.Collapsed;
         if (_mode == 3)
         {
             HideDragOverlay();
+        }
+        else if (_mode == 2)
+        {
+            ShowSelectedQueueDetail();
+        }
+
+        if (DragOverlay.Visibility == Visibility.Visible)
+        {
+            UpdateDragOverlayText();
         }
     }
 
@@ -358,7 +378,7 @@ public partial class MainWindow : Window
             {
                 Key.D1 => CreateNav,
                 Key.D2 => VerifyNav,
-                Key.D3 => RepairNav,
+                Key.D3 => QueueNav,
                 _ => SettingsNav
             };
             if (target.IsEnabled)
@@ -384,10 +404,14 @@ public partial class MainWindow : Window
                     CreateStartButton_Click(this, new RoutedEventArgs());
                     break;
                 case 1:
-                    VerifyStartButton_Click(this, new RoutedEventArgs());
+                    VerifyEnqueueButton_Click(this, new RoutedEventArgs());
                     break;
                 case 2:
-                    RepairStartButton_Click(this, new RoutedEventArgs());
+                    if (StartQueueButton.IsEnabled)
+                    {
+                        StartQueueButton_Click(this, new RoutedEventArgs());
+                    }
+
                     break;
             }
 
@@ -404,9 +428,14 @@ public partial class MainWindow : Window
             e.Handled = true;
             if (shift)
             {
-                if (_mode == 0)
+                switch (_mode)
                 {
-                    AddFolderButton_Click(this, new RoutedEventArgs());
+                    case 0:
+                        AddFolderButton_Click(this, new RoutedEventArgs());
+                        break;
+                    case 1:
+                        VerifyAddFolderButton_Click(this, new RoutedEventArgs());
+                        break;
                 }
             }
             else
@@ -417,10 +446,7 @@ public partial class MainWindow : Window
                         AddFilesButton_Click(this, new RoutedEventArgs());
                         break;
                     case 1:
-                        VerifyBrowseButton_Click(this, new RoutedEventArgs());
-                        break;
-                    case 2:
-                        RepairBrowseButton_Click(this, new RoutedEventArgs());
+                        VerifyAddFilesButton_Click(this, new RoutedEventArgs());
                         break;
                 }
             }
@@ -428,11 +454,23 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (key == Key.Delete && _mode == 0 && !_running && FileListView.IsKeyboardFocusWithin &&
-            Keyboard.FocusedElement is not TextBoxBase)
+        if (key == Key.Delete && !_running && Keyboard.FocusedElement is not TextBoxBase)
         {
-            RemoveButton_Click(this, new RoutedEventArgs());
-            e.Handled = true;
+            if (_mode == 0 && FileListView.IsKeyboardFocusWithin)
+            {
+                RemoveButton_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (_mode == 1 && VerifyTargetListView.IsKeyboardFocusWithin)
+            {
+                VerifyRemoveButton_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
+            else if (_mode == 2 && QueueListView.IsKeyboardFocusWithin)
+            {
+                RemoveQueueButton_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
         }
     }
 
@@ -440,7 +478,7 @@ public partial class MainWindow : Window
 
     private void Window_DragOver(object sender, DragEventArgs e)
     {
-        if (!_running && _mode != 3 && e.Data.GetDataPresent(DataFormats.FileDrop))
+        if (!_running && (_mode == 0 || _mode == 1) && e.Data.GetDataPresent(DataFormats.FileDrop))
         {
             e.Effects = DragDropEffects.Copy;
             ShowDragOverlay();
@@ -459,6 +497,16 @@ public partial class MainWindow : Window
         HideDragOverlay();
     }
 
+    private void UpdateDragOverlayText()
+    {
+        if (DragOverlayText is null)
+        {
+            return;
+        }
+
+        DragOverlayText.Text = _mode == 0 ? Loc.T("L.DragCreate") : Loc.T("L.DragVerify");
+    }
+
     private void ShowDragOverlay()
     {
         if (DragOverlay is null || DragOverlayText is null)
@@ -466,12 +514,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        DragOverlayText.Text = _mode switch
-        {
-            0 => Loc.T("L.DragCreate"),
-            1 => Loc.T("L.DragVerify"),
-            _ => Loc.T("L.DragRepair")
-        };
+        UpdateDragOverlayText();
         DragOverlay.Visibility = Visibility.Visible;
     }
 
@@ -486,7 +529,7 @@ public partial class MainWindow : Window
     private void Window_Drop(object sender, DragEventArgs e)
     {
         HideDragOverlay();
-        if (_running || _mode == 3)
+        if (_running || (_mode != 0 && _mode != 1))
         {
             return;
         }
@@ -502,84 +545,39 @@ public partial class MainWindow : Window
         }
         else
         {
-            AssignPar2Target(paths);
+            HideBanner(VerifyBanner);
+            if (AddVerifyPaths(paths) == 0)
+            {
+                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InDrop"));
+            }
         }
     }
 
-    private void AssignPar2Target(IReadOnlyList<string> paths)
+    private static readonly Regex VolumeNameRegex = new(@"\.vol\d+[+-]\d+$", RegexOptions.IgnoreCase);
+
+    private static bool IsVolumePar2(string path) =>
+        VolumeNameRegex.IsMatch(Path.GetFileNameWithoutExtension(path));
+
+    private static List<string> FindMainPar2InFolder(string folder)
     {
-        string? par2 = null;
-
-        foreach (var path in paths)
+        var result = new List<string>();
+        try
         {
-            if (File.Exists(path) && path.EndsWith(".par2", StringComparison.OrdinalIgnoreCase))
+            foreach (var file in Directory.EnumerateFiles(folder, "*.par2", SearchOption.TopDirectoryOnly))
             {
-                par2 = path;
-                break;
-            }
-        }
-
-        if (par2 is null)
-        {
-            foreach (var path in paths)
-            {
-                if (Directory.Exists(path))
+                if (!IsVolumePar2(file))
                 {
-                    par2 = FindPar2InFolder(path);
-                    if (par2 is not null)
-                    {
-                        break;
-                    }
+                    result.Add(file);
                 }
             }
         }
-
-        if (par2 is null)
-        {
-            if (_mode == 1)
-            {
-                HideBanner(VerifyBanner);
-                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InDrop"));
-            }
-            else
-            {
-                HideBanner(RepairBanner);
-                ShowBanner(RepairBanner, RepairBannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InDrop"));
-            }
-
-            return;
-        }
-
-        if (_mode == 1)
-        {
-            VerifyPathBox.Text = par2;
-            HideBanner(VerifyBanner);
-        }
-        else
-        {
-            RepairPathBox.Text = par2;
-            HideBanner(RepairBanner);
-        }
-    }
-
-    private static string? FindPar2InFolder(string folder)
-    {
-        try
-        {
-            var files = Directory.EnumerateFiles(folder, "*.par2", SearchOption.TopDirectoryOnly).ToList();
-            if (files.Count == 0)
-            {
-                return null;
-            }
-
-            var volumeRegex = new Regex(@"\.vol\d+[+-]\d+$", RegexOptions.IgnoreCase);
-            var main = files.FirstOrDefault(f => !volumeRegex.IsMatch(Path.GetFileNameWithoutExtension(f)));
-            return main ?? files[0];
-        }
         catch
         {
-            return null;
+            // Ignore unreadable folders.
         }
+
+        result.Sort(StringComparer.OrdinalIgnoreCase);
+        return result;
     }
 
     // ---------- Create page: file list ----------
@@ -1193,7 +1191,7 @@ public partial class MainWindow : Window
 
     // ---------- Create ----------
 
-    private async void CreateStartButton_Click(object sender, RoutedEventArgs e)
+    private void CreateStartButton_Click(object sender, RoutedEventArgs e)
     {
         if (_running)
         {
@@ -1467,7 +1465,6 @@ public partial class MainWindow : Window
             args.Add(Path.GetRelativePath(baseDir, file));
         }
 
-        _lastPar2Path = outputFull;
         var request = new Par2RunRequest
         {
             Operation = Par2Operation.Create,
@@ -1476,7 +1473,24 @@ public partial class MainWindow : Window
             Arguments = args
         };
 
-        await ExecuteAsync(request, new CreateRunContext(sourceBytes));
+        _queue.Add(new QueueTask
+        {
+            Kind = QueueTaskKind.Create,
+            Request = request,
+            Par2Path = outputFull,
+            Title = Path.GetFileName(outputFull),
+            SourceBytes = sourceBytes
+        });
+
+        var outputName = Path.GetFileName(outputFull);
+        var pending = CountPendingTasks();
+        ShowBanner(
+            CreateBanner,
+            CreateBannerText,
+            BannerKind.Success,
+            Loc.T("L.CreateQueuedBanner", outputName, pending));
+        UpdateQueueControls();
+        UpdateQueueNavText();
     }
 
     private static bool TryParseOptionalInt(string text, int min, int max, out int value, out string error)
@@ -1624,14 +1638,87 @@ public partial class MainWindow : Window
         _ => 0
     };
 
-    // ---------- Verify / Repair ----------
+    // ---------- Verify / repair page ----------
 
-    private string? ChoosePar2File()
+    private int AddVerifyPaths(IEnumerable<string> paths)
+    {
+        var added = 0;
+        var changed = false;
+
+        foreach (var path in paths)
+        {
+            if (Directory.Exists(path))
+            {
+                foreach (var file in FindMainPar2InFolder(path))
+                {
+                    if (AddVerifyTarget(file))
+                    {
+                        added++;
+                        changed = true;
+                    }
+                }
+            }
+            else if (File.Exists(path) && path.EndsWith(".par2", StringComparison.OrdinalIgnoreCase))
+            {
+                if (AddVerifyTarget(path))
+                {
+                    added++;
+                    changed = true;
+                }
+            }
+        }
+
+        if (changed)
+        {
+            RefreshVerifyTargets();
+        }
+
+        return added;
+    }
+
+    private bool AddVerifyTarget(string path)
+    {
+        string full;
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch
+        {
+            return false;
+        }
+
+        if (_verifyTargets.Any(x => string.Equals(x.FullPath, full, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        _verifyTargets.Add(new VerifyTargetEntry { FullPath = full });
+        return true;
+    }
+
+    private void RefreshVerifyTargets()
+    {
+        if (VerifyEmptyHint is null)
+        {
+            return;
+        }
+
+        VerifyEmptyHint.Visibility = _verifyTargets.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!_running)
+        {
+            VerifyRemoveButton.IsEnabled = _verifyTargets.Count > 0;
+            VerifyClearButton.IsEnabled = _verifyTargets.Count > 0;
+        }
+    }
+
+    private void VerifyAddFilesButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog
         {
             Title = Loc.T("L.DialogSelectPar2"),
             Filter = Loc.T("L.FilterPar2All"),
+            Multiselect = true,
             CheckFileExists = true
         };
 
@@ -1642,187 +1729,413 @@ public partial class MainWindow : Window
 
         if (dialog.ShowDialog(this) == true)
         {
-            var dir = Path.GetDirectoryName(dialog.FileName);
+            var dir = Path.GetDirectoryName(dialog.FileNames[0]);
             if (!string.IsNullOrEmpty(dir))
             {
                 _settings.LastDirectory = dir;
             }
 
-            return dialog.FileName;
-        }
-
-        return null;
-    }
-
-    private void VerifyBrowseButton_Click(object sender, RoutedEventArgs e)
-    {
-        var file = ChoosePar2File();
-        if (file is not null)
-        {
-            VerifyPathBox.Text = file;
             HideBanner(VerifyBanner);
+            if (AddVerifyPaths(dialog.FileNames) == 0)
+            {
+                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InDrop"));
+            }
         }
     }
 
-    private void RepairBrowseButton_Click(object sender, RoutedEventArgs e)
+    private void VerifyAddFolderButton_Click(object sender, RoutedEventArgs e)
     {
-        var file = ChoosePar2File();
-        if (file is not null)
+        var dialog = new OpenFolderDialog
         {
-            RepairPathBox.Text = file;
-            HideBanner(RepairBanner);
+            Title = Loc.T("L.DialogSelectVerifyFolder"),
+            Multiselect = false
+        };
+
+        if (Directory.Exists(_settings.LastDirectory))
+        {
+            dialog.InitialDirectory = _settings.LastDirectory;
+        }
+
+        if (dialog.ShowDialog(this) == true && !string.IsNullOrEmpty(dialog.FolderName))
+        {
+            _settings.LastDirectory = dialog.FolderName;
+            HideBanner(VerifyBanner);
+            var found = FindMainPar2InFolder(dialog.FolderName);
+            if (found.Count == 0)
+            {
+                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InFolder"));
+                return;
+            }
+
+            if (AddVerifyPaths(found) == 0)
+            {
+                ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.WarnNoNewPar2"));
+            }
         }
     }
 
-    private void VerifyTarget_TextChanged(object sender, TextChangedEventArgs e)
+    private void VerifyRemoveButton_Click(object sender, RoutedEventArgs e)
     {
-        if (VerifyResultView is null)
+        if (_running)
         {
             return;
         }
 
-        VerifyResultView.Clear();
-        VerifyRepairNowButton.Visibility = Visibility.Collapsed;
+        var selected = VerifyTargetListView.SelectedItems.Cast<VerifyTargetEntry>().ToList();
+        foreach (var entry in selected)
+        {
+            _verifyTargets.Remove(entry);
+        }
+
+        if (selected.Count > 0)
+        {
+            HideBanner(VerifyBanner);
+        }
+
+        RefreshVerifyTargets();
     }
 
-    private void RepairTarget_TextChanged(object sender, TextChangedEventArgs e)
+    private void VerifyClearButton_Click(object sender, RoutedEventArgs e)
     {
-        RepairResultView?.Clear();
+        if (_running)
+        {
+            return;
+        }
+
+        _verifyTargets.Clear();
+        HideBanner(VerifyBanner);
+        RefreshVerifyTargets();
     }
 
-    private async void VerifyStartButton_Click(object sender, RoutedEventArgs e)
+    private void VerifyEnqueueButton_Click(object sender, RoutedEventArgs e)
     {
-        await RunVerifyOrRepairAsync(Par2Operation.Verify);
+        if (_running)
+        {
+            return;
+        }
+
+        HideBanner(VerifyBanner);
+        if (!EnsureBackend(VerifyBanner, VerifyBannerText))
+        {
+            return;
+        }
+
+        if (_verifyTargets.Count == 0)
+        {
+            ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.WarnSelectPar2First"));
+            return;
+        }
+
+        var added = 0;
+        var missing = 0;
+        foreach (var target in _verifyTargets.ToList())
+        {
+            var directory = Path.GetDirectoryName(target.FullPath);
+            if (string.IsNullOrEmpty(directory) || !File.Exists(target.FullPath))
+            {
+                missing++;
+                continue;
+            }
+
+            _queue.Add(new QueueTask
+            {
+                Kind = QueueTaskKind.Verify,
+                Request = new Par2RunRequest
+                {
+                    Operation = Par2Operation.Verify,
+                    BackendPath = BackendLocator.Par2Path,
+                    WorkingDirectory = directory,
+                    Arguments = new List<string> { "verify", "--", Path.GetFileName(target.FullPath) }
+                },
+                Par2Path = target.FullPath,
+                Title = target.Name
+            });
+
+            _verifyTargets.Remove(target);
+            added++;
+        }
+
+        RefreshVerifyTargets();
+        UpdateQueueControls();
+        UpdateQueueNavText();
+
+        if (added == 0)
+        {
+            ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Error, Loc.T("L.ErrPar2NotFound"));
+            return;
+        }
+
+        if (missing > 0)
+        {
+            ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Warning, Loc.T("L.ErrPar2NotFound"));
+        }
+        else
+        {
+            var pending = CountPendingTasks();
+            ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Success, Loc.T("L.VerifyQueuedBanner", added, pending));
+        }
     }
 
-    private async void RepairStartButton_Click(object sender, RoutedEventArgs e)
+    // ---------- Queue page ----------
+
+    private int CountPendingTasks() => _queue.Count(t => t.State == QueueTaskState.Pending);
+
+    private void UpdateQueueNavText()
     {
-        await RunVerifyOrRepairAsync(Par2Operation.Repair);
+        if (QueueNavText is null)
+        {
+            return;
+        }
+
+        var active = _queue.Count(t => t.State is QueueTaskState.Pending or QueueTaskState.Running);
+        QueueNavText.Text = active > 0 ? Loc.T("L.NavQueueCount", active) : Loc.T("L.NavQueue");
+    }
+
+    private void UpdateQueueControls()
+    {
+        if (QueueListView is null || QueueEmptyHint is null)
+        {
+            return;
+        }
+
+        var hasPending = _queue.Any(t => t.State == QueueTaskState.Pending);
+        var hasFinished = _queue.Any(t => t.State != QueueTaskState.Pending && t.State != QueueTaskState.Running);
+        var selected = QueueListView.SelectedItem as QueueTask;
+
+        QueueEmptyHint.Visibility = _queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        StartQueueButton.IsEnabled = !_running && !_queueLoopActive && hasPending;
+        RemoveQueueButton.IsEnabled = !_running && selected is { State: not QueueTaskState.Running };
+        ClearFinishedButton.IsEnabled = !_running && hasFinished;
+
+        var canRepair = !_running &&
+            selected is { Kind: QueueTaskKind.Verify, State: QueueTaskState.Warning } &&
+            !string.IsNullOrEmpty(selected.Par2Path) &&
+            File.Exists(selected.Par2Path);
+        QueueRepairNowButton.Visibility = canRepair ? Visibility.Visible : Visibility.Collapsed;
+        QueueRepairNowButton.IsEnabled = canRepair;
+    }
+
+    private void QueueListView_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (QueueListView is null || QueueResultView is null)
+        {
+            return;
+        }
+
+        ShowSelectedQueueDetail();
+        UpdateQueueControls();
+    }
+
+    private void ShowSelectedQueueDetail()
+    {
+        if (QueueResultView is null)
+        {
+            return;
+        }
+
+        if (QueueListView?.SelectedItem is QueueTask task &&
+            task.Report is { } report &&
+            (report.Files.Count > 0 || report.TotalDataBlocks > 0))
+        {
+            QueueResultView.ShowReport(report);
+        }
+        else
+        {
+            QueueResultView.Clear();
+        }
+    }
+
+    private void RemoveQueueButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        if (QueueListView.SelectedItem is QueueTask { State: not QueueTaskState.Running } task)
+        {
+            _queue.Remove(task);
+        }
+
+        UpdateQueueControls();
+        UpdateQueueNavText();
+    }
+
+    private void ClearFinishedButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        foreach (var task in _queue
+                     .Where(t => t.State != QueueTaskState.Pending && t.State != QueueTaskState.Running)
+                     .ToList())
+        {
+            _queue.Remove(task);
+        }
+
+        UpdateQueueControls();
+        UpdateQueueNavText();
+    }
+
+    private void QueueRepairNowButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_running)
+        {
+            return;
+        }
+
+        if (QueueListView.SelectedItem is not QueueTask { Kind: QueueTaskKind.Verify, State: QueueTaskState.Warning } source)
+        {
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(source.Par2Path);
+        if (string.IsNullOrEmpty(directory) || !File.Exists(source.Par2Path))
+        {
+            return;
+        }
+
+        var repair = new QueueTask
+        {
+            Kind = QueueTaskKind.Repair,
+            Request = new Par2RunRequest
+            {
+                Operation = Par2Operation.Repair,
+                BackendPath = BackendLocator.Par2Path,
+                WorkingDirectory = directory,
+                Arguments = new List<string> { "repair", "--", Path.GetFileName(source.Par2Path) }
+            },
+            Par2Path = source.Par2Path,
+            Title = source.Title
+        };
+
+        var index = -1;
+        for (var i = 0; i < _queue.Count; i++)
+        {
+            if (_queue[i].State == QueueTaskState.Pending)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index >= 0)
+        {
+            _queue.Insert(index, repair);
+        }
+        else
+        {
+            _queue.Add(repair);
+        }
+
+        QueueListView.SelectedItem = repair;
+        QueueListView.ScrollIntoView(repair);
+        UpdateQueueControls();
+        UpdateQueueNavText();
+        _ = StartQueueAsync();
+    }
+
+    private void StartQueueButton_Click(object sender, RoutedEventArgs e)
+    {
+        _ = StartQueueAsync();
+    }
+
+    private async Task StartQueueAsync()
+    {
+        if (_running || _queueLoopActive)
+        {
+            return;
+        }
+
+        if (!_queue.Any(t => t.State == QueueTaskState.Pending))
+        {
+            UpdateQueueControls();
+            return;
+        }
+
+        _queueLoopActive = true;
+        try
+        {
+            while (true)
+            {
+                var task = _queue.FirstOrDefault(t => t.State == QueueTaskState.Pending);
+                if (task is null)
+                {
+                    break;
+                }
+
+                QueueListView.SelectedItem = task;
+                QueueListView.ScrollIntoView(task);
+                var canceled = await ExecuteTaskAsync(task);
+                if (canceled)
+                {
+                    break;
+                }
+            }
+        }
+        finally
+        {
+            _queueLoopActive = false;
+            UpdateQueueControls();
+            UpdateQueueNavText();
+        }
     }
 
     private async void VerifyCreatedButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_running || string.IsNullOrEmpty(_lastPar2Path))
+        if (_running || string.IsNullOrEmpty(_lastPar2Path) || !File.Exists(_lastPar2Path))
         {
             return;
         }
 
-        VerifyNav.IsChecked = true;
-        VerifyPathBox.Text = _lastPar2Path;
-        await RunVerifyOrRepairAsync(Par2Operation.Verify);
-    }
-
-    private async void VerifyRepairNowButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_running)
-        {
-            return;
-        }
-
-        var target = VerifyPathBox.Text.Trim().Trim('"');
-        if (target.Length == 0)
-        {
-            return;
-        }
-
-        RepairNav.IsChecked = true;
-        RepairPathBox.Text = target;
-        await RunVerifyOrRepairAsync(Par2Operation.Repair);
-    }
-
-    private async Task RunVerifyOrRepairAsync(Par2Operation operation)
-    {
-        if (_running)
-        {
-            return;
-        }
-
-        var isVerify = operation == Par2Operation.Verify;
-        var box = isVerify ? VerifyPathBox : RepairPathBox;
-        var banner = isVerify ? VerifyBanner : RepairBanner;
-        var bannerText = isVerify ? VerifyBannerText : RepairBannerText;
-
-        HideBanner(banner);
-        if (isVerify)
-        {
-            VerifyRepairNowButton.Visibility = Visibility.Collapsed;
-        }
-
-        if (!EnsureBackend(banner, bannerText))
-        {
-            return;
-        }
-
-        var target = box.Text.Trim().Trim('"');
-        if (target.Length == 0)
-        {
-            ShowBanner(banner, bannerText, BannerKind.Warning, Loc.T("L.WarnChoosePar2"));
-            return;
-        }
-
-        if (Directory.Exists(target))
-        {
-            var found = FindPar2InFolder(target);
-            if (found is null)
-            {
-                ShowBanner(banner, bannerText, BannerKind.Warning, Loc.T("L.WarnNoPar2InFolder"));
-                return;
-            }
-
-            target = found;
-            box.Text = target;
-        }
-
-        if (!File.Exists(target))
-        {
-            ShowBanner(banner, bannerText, BannerKind.Error, Loc.T("L.ErrPar2NotFound"));
-            return;
-        }
-
-        var directory = Path.GetDirectoryName(target);
+        var par2 = _lastPar2Path;
+        var directory = Path.GetDirectoryName(par2);
         if (string.IsNullOrEmpty(directory))
         {
-            ShowBanner(banner, bannerText, BannerKind.Error, Loc.T("L.ErrInvalidPath"));
             return;
         }
 
-        var args = new List<string>
+        _queue.Add(new QueueTask
         {
-            isVerify ? "verify" : "repair",
-            "--",
-            Path.GetFileName(target)
-        };
+            Kind = QueueTaskKind.Verify,
+            Request = new Par2RunRequest
+            {
+                Operation = Par2Operation.Verify,
+                BackendPath = BackendLocator.Par2Path,
+                WorkingDirectory = directory,
+                Arguments = new List<string> { "verify", "--", Path.GetFileName(par2) }
+            },
+            Par2Path = par2,
+            Title = Path.GetFileName(par2)
+        });
 
-        var request = new Par2RunRequest
-        {
-            Operation = operation,
-            BackendPath = BackendLocator.Par2Path,
-            WorkingDirectory = directory,
-            Arguments = args
-        };
-
-        await ExecuteAsync(request);
+        QueueNav.IsChecked = true;
+        UpdateQueueNavText();
+        await StartQueueAsync();
     }
 
     // ---------- Task execution ----------
 
-    private async Task ExecuteAsync(Par2RunRequest request, CreateRunContext? createContext = null)
+    private async Task<bool> ExecuteTaskAsync(QueueTask task)
     {
+        var request = task.Request;
+        var operation = request.Operation;
         var runGeneration = ++_runGeneration;
         _activeRunGeneration = runGeneration;
+
+        task.ExitCode = null;
+        task.Report = null;
+        task.SetState(QueueTaskState.Running, "L.QStatusRunning");
+        task.SetDetailText("");
+
         SetRunning(true);
         HideAllBanners();
         HideDragOverlay();
         VerifyCreatedButton.Visibility = Visibility.Collapsed;
-        VerifyRepairNowButton.Visibility = Visibility.Collapsed;
-        if (request.Operation == Par2Operation.Verify)
-        {
-            VerifyResultView.Clear();
-        }
-        else if (request.Operation == Par2Operation.Repair)
-        {
-            RepairResultView.Clear();
-        }
+        QueueResultView.Clear();
+        QueueRepairNowButton.Visibility = Visibility.Collapsed;
 
         SetLogVisible(false);
         LogTextBox.Clear();
@@ -1866,7 +2179,7 @@ public partial class MainWindow : Window
                 {
                     if (runGeneration == _activeRunGeneration)
                     {
-                        ApplyProgress(progress);
+                        ApplyProgress(progress, task);
                     }
                 })),
                 _cts.Token);
@@ -1886,12 +2199,17 @@ public partial class MainWindow : Window
 
         try
         {
-            ApplyOutcome(request.Operation, result, cleanupContext, createContext);
+            ApplyTaskOutcome(task, result, cleanupContext);
         }
         finally
         {
             SetRunning(false);
+            UpdateQueueControls();
+            UpdateQueueNavText();
+            ShowSelectedQueueDetail();
         }
+
+        return result.Canceled || task.State == QueueTaskState.Canceled;
     }
 
     private void SetRunning(bool running)
@@ -1899,19 +2217,18 @@ public partial class MainWindow : Window
         _running = running;
 
         CreateStartButton.IsEnabled = !running;
-        VerifyStartButton.IsEnabled = !running;
-        RepairStartButton.IsEnabled = !running;
         AddFilesButton.IsEnabled = !running;
         AddFolderButton.IsEnabled = !running;
         BrowseOutputButton.IsEnabled = !running;
-        VerifyBrowseButton.IsEnabled = !running;
-        RepairBrowseButton.IsEnabled = !running;
+        VerifyAddFilesButton.IsEnabled = !running;
+        VerifyAddFolderButton.IsEnabled = !running;
+        VerifyEnqueueButton.IsEnabled = !running;
         CreateNav.IsEnabled = !running;
         VerifyNav.IsEnabled = !running;
-        RepairNav.IsEnabled = !running;
+        QueueNav.IsEnabled = !running;
         SettingsNav.IsEnabled = !running;
         VerifyCreatedButton.IsEnabled = !running;
-        VerifyRepairNowButton.IsEnabled = !running;
+        QueueRepairNowButton.IsEnabled = !running;
 
         CancelButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
 
@@ -1920,6 +2237,8 @@ public partial class MainWindow : Window
             OpenOutputFolderButton.IsEnabled = false;
             RemoveButton.IsEnabled = false;
             ClearButton.IsEnabled = false;
+            VerifyRemoveButton.IsEnabled = false;
+            VerifyClearButton.IsEnabled = false;
         }
         else
         {
@@ -1928,9 +2247,11 @@ public partial class MainWindow : Window
         }
 
         UpdateEmptyState();
+        RefreshVerifyTargets();
+        UpdateQueueControls();
     }
 
-    private void ApplyProgress(Par2Progress progress)
+    private void ApplyProgress(Par2Progress progress, QueueTask task)
     {
         StatusText.Text = progress.Phase;
         if (progress.Percent is double percent)
@@ -1938,11 +2259,13 @@ public partial class MainWindow : Window
             TaskProgress.IsIndeterminate = false;
             TaskProgress.Value = percent;
             PercentText.Text = percent.ToString("0") + "%";
+            task.SetDetailText(percent.ToString("0") + "%");
         }
         else
         {
             TaskProgress.IsIndeterminate = true;
             PercentText.Text = "";
+            task.SetDetailText(progress.Phase);
         }
     }
 
@@ -1957,154 +2280,155 @@ public partial class MainWindow : Window
         LogTextBox.ScrollToEnd();
     }
 
-    private void ApplyOutcome(
-        Par2Operation operation,
-        Par2RunResult result,
-        RepairCleanupContext? cleanupContext,
-        CreateRunContext? createContext = null)
+    private void ApplyTaskOutcome(QueueTask task, Par2RunResult result, RepairCleanupContext? cleanupContext)
     {
-        var banner = operation switch
-        {
-            Par2Operation.Create => CreateBanner,
-            Par2Operation.Verify => VerifyBanner,
-            _ => RepairBanner
-        };
-        var text = operation switch
-        {
-            Par2Operation.Create => CreateBannerText,
-            Par2Operation.Verify => VerifyBannerText,
-            _ => RepairBannerText
-        };
-
         TaskProgress.IsIndeterminate = false;
+        task.ExitCode = result.Canceled ? null : result.ExitCode;
 
         if (result.Canceled)
         {
+            task.SetState(QueueTaskState.Canceled, "L.QStatusCanceled");
+            task.SetDetailText("");
             StatusText.Text = Loc.T("L.StatusCanceled");
-            ShowBanner(banner, text, BannerKind.Warning, Loc.T("L.TaskCanceled"));
             return;
         }
 
         if (!string.IsNullOrEmpty(result.Error))
         {
+            task.SetState(QueueTaskState.Error, "L.QStatusFailed");
+            task.SetDetailText(result.Error);
             StatusText.Text = Loc.T("L.StatusStartFailed");
             SetLogVisible(true);
-            ShowBanner(banner, text, BannerKind.Error, Loc.T("L.ErrBackendStart") + result.Error);
+            AppendLog(Loc.T("L.ErrBackendStart") + result.Error);
             return;
         }
 
         VerifyReport? report = null;
-        if (operation != Par2Operation.Create)
+        if (task.Kind != QueueTaskKind.Create)
         {
             report = Par2OutputParser.ParseReport(result.Log);
-            var view = operation == Par2Operation.Verify ? VerifyResultView : RepairResultView;
-            if (report.Files.Count > 0 || report.TotalDataBlocks > 0)
-            {
-                view.ShowReport(report);
-            }
-            else
-            {
-                view.Clear();
-            }
+            task.Report = report;
         }
 
-        switch (operation)
+        switch (task.Kind)
         {
-            case Par2Operation.Create:
+            case QueueTaskKind.Create:
                 if (result.ExitCode == 0)
                 {
+                    _lastPar2Path = task.Par2Path;
                     StatusText.Text = Loc.T("L.StatusCreateDone");
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
-                    var doneMessage = Loc.T("L.CreateDoneBanner") + _lastPar2Path;
+
+                    var detail = Loc.T("L.QDetailCreateDone");
                     var stats = Par2OutputParser.ParseCreateStats(result.Log);
-                    if (createContext is not null && createContext.SourceBytes > 0 &&
-                        stats is { SourceBlockCount: > 0, RecoveryBlockCount: > 0 })
+                    if (task.SourceBytes > 0 && stats is { SourceBlockCount: > 0, RecoveryBlockCount: > 0 })
                     {
-                        var totalPar2Bytes = GetPar2SetTotalBytes(_lastPar2Path);
+                        var totalPar2Bytes = GetPar2SetTotalBytes(task.Par2Path);
                         if (totalPar2Bytes > 0)
                         {
                             var effectiveBytes = stats.RecoveryBlockCount *
-                                ((double)createContext.SourceBytes / stats.SourceBlockCount);
+                                ((double)task.SourceBytes / stats.SourceBlockCount);
                             var efficiency = Math.Clamp(effectiveBytes / totalPar2Bytes * 100.0, 0, 100);
-                            doneMessage = Loc.T("L.CreateDoneBannerWithEfficiency", efficiency, _lastPar2Path);
+                            detail += " · " + Loc.T("L.QDetailEfficiency", efficiency);
                         }
                     }
 
-                    ShowBanner(banner, text, BannerKind.Success, doneMessage);
+                    task.SetState(QueueTaskState.Success, "L.QStatusCreated");
+                    task.SetDetailText(detail);
                     VerifyCreatedButton.Visibility = Visibility.Visible;
                 }
                 else
                 {
-                    _lastPar2Path = "";
+                    if (string.Equals(_lastPar2Path, task.Par2Path, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _lastPar2Path = "";
+                    }
+
+                    task.SetState(QueueTaskState.Error, "L.QStatusFailed");
+                    task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
                     StatusText.Text = Loc.T("L.StatusCreateFailed");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.CreateFailedBanner", result.ExitCode));
                 }
 
                 break;
 
-            case Par2Operation.Verify:
-                if (result.ExitCode == 0)
+            case QueueTaskKind.Verify:
+                switch (result.ExitCode)
                 {
-                    StatusText.Text = Loc.T("L.StatusVerifyDone");
-                    TaskProgress.Value = 100;
-                    PercentText.Text = "100%";
-                    ShowBanner(banner, text, BannerKind.Success, Loc.T("L.VerifyAllOk"));
+                    case 0:
+                        task.SetState(QueueTaskState.Success, "L.QStatusVerifyOk");
+                        StatusText.Text = Loc.T("L.StatusVerifyDone");
+                        TaskProgress.Value = 100;
+                        PercentText.Text = "100%";
+                        break;
+                    case 1:
+                        task.SetState(QueueTaskState.Warning, "L.QStatusNeedsRepair");
+                        StatusText.Text = Loc.T("L.StatusNeedsRepair");
+                        break;
+                    case 2:
+                        task.SetState(QueueTaskState.Error, "L.QStatusUnrepairable");
+                        StatusText.Text = Loc.T("L.StatusUnrepairable");
+                        SetLogVisible(true);
+                        break;
+                    default:
+                        task.SetState(QueueTaskState.Error, "L.QStatusVerifyError");
+                        StatusText.Text = Loc.T("L.StatusVerifyError");
+                        SetLogVisible(true);
+                        break;
                 }
-                else if (result.ExitCode == 1)
+
+                if (report is not null && (report.Files.Count > 0 || report.TotalDataBlocks > 0))
                 {
-                    StatusText.Text = Loc.T("L.StatusNeedsRepair");
-                    ShowBanner(banner, text, BannerKind.Warning, Loc.T("L.VerifyNeedsRepair"));
-                    VerifyRepairNowButton.Visibility = Visibility.Visible;
-                }
-                else if (result.ExitCode == 2)
-                {
-                    StatusText.Text = Loc.T("L.StatusUnrepairable");
-                    SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.VerifyUnrepairable"));
+                    task.SetDetailKey("L.QDetailVerifySummary", report.OkCount, report.DamagedCount, report.MissingCount);
                 }
                 else
                 {
-                    StatusText.Text = Loc.T("L.StatusVerifyError");
-                    SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.VerifyErrorBanner", result.ExitCode));
+                    task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
                 }
 
                 break;
 
-            case Par2Operation.Repair:
+            case QueueTaskKind.Repair:
                 if (result.ExitCode == 0)
                 {
-                    StatusText.Text = Loc.T("L.StatusRepairDone");
-                    TaskProgress.Value = 100;
-                    PercentText.Text = "100%";
-                    var message = Loc.T("L.RepairDoneBanner");
+                    var detail = Loc.T("L.QDetailRepairDone");
                     if (cleanupContext is not null && report is not null)
                     {
                         var cleanupSummary = RunPostRepairCleanup(cleanupContext, report);
                         if (cleanupSummary.Length > 0)
                         {
-                            message += " " + cleanupSummary;
+                            detail += " · " + cleanupSummary;
                         }
                     }
 
-                    ShowBanner(banner, text, BannerKind.Success, message);
+                    task.SetState(QueueTaskState.Success, "L.QStatusRepaired");
+                    task.SetDetailText(detail);
+                    StatusText.Text = Loc.T("L.StatusRepairDone");
+                    TaskProgress.Value = 100;
+                    PercentText.Text = "100%";
                 }
                 else if (result.ExitCode == 2)
                 {
+                    task.SetState(QueueTaskState.Error, "L.QStatusRepairFailed");
+                    task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
                     StatusText.Text = Loc.T("L.StatusUnrepairable");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.RepairFailedBanner"));
                 }
                 else
                 {
+                    task.SetState(QueueTaskState.Error, "L.QStatusRepairError");
+                    task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
                     StatusText.Text = Loc.T("L.StatusRepairError");
                     SetLogVisible(true);
-                    ShowBanner(banner, text, BannerKind.Error, Loc.T("L.RepairErrorBanner", result.ExitCode));
                 }
 
                 break;
+        }
+
+        if (ReferenceEquals(QueueListView.SelectedItem, task))
+        {
+            ShowSelectedQueueDetail();
         }
     }
 
@@ -2208,7 +2532,6 @@ public partial class MainWindow : Window
     {
         CreateBanner.Visibility = Visibility.Collapsed;
         VerifyBanner.Visibility = Visibility.Collapsed;
-        RepairBanner.Visibility = Visibility.Collapsed;
     }
 
     private void OpenOutputFolderButton_Click(object sender, RoutedEventArgs e)

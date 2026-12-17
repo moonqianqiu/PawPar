@@ -53,11 +53,11 @@
                             <TextBlock Text="{DynamicResource L.NavVerify}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
-                    <RadioButton x:Name="RepairNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
+                    <RadioButton x:Name="QueueNav" Style="{StaticResource NavItemStyle}" GroupName="Nav"
                                  Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE90F;" Style="{StaticResource IconGlyphStyle}"/>
-                            <TextBlock Text="{DynamicResource L.NavRepair}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="&#xE8FD;" Style="{StaticResource IconGlyphStyle}"/>
+                            <TextBlock x:Name="QueueNavText" Text="{DynamicResource L.NavQueue}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                     </RadioButton>
                     <Border Height="1" Background="{DynamicResource BorderBrush}" Margin="8,8,8,8"/>
@@ -358,18 +358,17 @@
                                 Margin="0,0,10,0" IsEnabled="False" Click="OpenOutputFolderButton_Click"/>
                         <Button x:Name="VerifyCreatedButton" Content="{DynamicResource L.VerifyCreated}" Style="{StaticResource SecondaryButtonStyle}"
                                 Margin="0,0,10,0" Visibility="Collapsed" Click="VerifyCreatedButton_Click"/>
-                        <Button x:Name="CreateStartButton" Content="{DynamicResource L.NavCreate}" Style="{StaticResource PrimaryButtonStyle}"
+                        <Button x:Name="CreateStartButton" Content="{DynamicResource L.CreateStart}" Style="{StaticResource PrimaryButtonStyle}"
                                 MinWidth="120" Click="CreateStartButton_Click"/>
                     </StackPanel>
                 </Grid>
 
-                <!-- ===== Verify panel ===== -->
+                <!-- ===== Verify / repair panel ===== -->
                 <Grid x:Name="VerifyPanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
@@ -378,21 +377,78 @@
                         <TextBlock Text="{DynamicResource L.VerifySubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
                     </StackPanel>
 
-                    <Border Grid.Row="1" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource L.Par2File}" Style="{StaticResource FieldLabelStyle}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="VerifyPathBox" MinHeight="34" Grid.Column="0" TextChanged="VerifyTarget_TextChanged"/>
-                                <Button x:Name="VerifyBrowseButton" Content="{DynamicResource L.Browse}" Grid.Column="1"
-                                        Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="VerifyBrowseButton_Click"/>
+                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0" MinHeight="150">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="12,10,12,10">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                    <Button x:Name="VerifyAddFilesButton" Content="{DynamicResource L.AddFiles}" Style="{StaticResource SecondaryButtonStyle}" Click="VerifyAddFilesButton_Click"/>
+                                    <Button x:Name="VerifyAddFolderButton" Content="{DynamicResource L.AddFolder}" Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="VerifyAddFolderButton_Click"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="VerifyRemoveButton" Content="{DynamicResource L.Remove}" Style="{StaticResource SubtleButtonStyle}" Click="VerifyRemoveButton_Click"/>
+                                    <Button x:Name="VerifyClearButton" Content="{DynamicResource L.Clear}" Style="{StaticResource SubtleButtonStyle}" Margin="4,0,0,0" Click="VerifyClearButton_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1">
+                                <Grid Margin="20,6,20,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="300"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Text="{DynamicResource L.ColName}" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="1" Text="{DynamicResource L.ColLocation}" Style="{StaticResource HintTextStyle}"/>
+                                </Grid>
+                            </Border>
+
+                            <Grid Grid.Row="2">
+                                <ListView x:Name="VerifyTargetListView" BorderThickness="0" Background="Transparent"
+                                          ItemContainerStyle="{StaticResource FileListItemStyle}"
+                                          SelectionMode="Extended" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="300"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding Name}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding FullPath}"/>
+                                                <TextBlock Grid.Column="1" Text="{Binding Location}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+
+                                <StackPanel x:Name="VerifyEmptyHint" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            IsHitTestVisible="False" Margin="0,6,0,6">
+                                    <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Opacity="0.7"/>
+                                    <TextBlock Text="{DynamicResource L.VerifyEmptyHint}" FontSize="14"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="10,0,0,0"/>
+                                </StackPanel>
                             </Grid>
-                            <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
-                                       Text="{DynamicResource L.VerifyHint}"/>
-                        </StackPanel>
+
+                            <Border Grid.Row="3" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                                    Background="{DynamicResource SurfaceAltBrush}" CornerRadius="0,0,8,8">
+                                <TextBlock x:Name="VerifySummaryText" Margin="16,7,16,7"
+                                           Text="{DynamicResource L.VerifyListHint}" FontSize="12"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           TextWrapping="Wrap"/>
+                            </Border>
+                        </Grid>
                     </Border>
 
                     <Border x:Name="VerifyBanner" Grid.Row="2" Visibility="Collapsed" CornerRadius="6"
@@ -400,59 +456,156 @@
                         <TextBlock x:Name="VerifyBannerText" TextWrapping="Wrap" FontSize="13"/>
                     </Border>
 
-                    <controls:VerifyResultView x:Name="VerifyResultView" Grid.Row="3" Margin="0,12,0,0"/>
-
-                    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button x:Name="VerifyRepairNowButton" Content="{DynamicResource L.RepairNow}" Style="{StaticResource SecondaryButtonStyle}"
-                                Margin="0,0,10,0" Visibility="Collapsed" Click="VerifyRepairNowButton_Click"/>
-                        <Button x:Name="VerifyStartButton" Content="{DynamicResource L.VerifyStart}" Style="{StaticResource PrimaryButtonStyle}"
-                                MinWidth="120" Click="VerifyStartButton_Click"/>
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button x:Name="VerifyEnqueueButton" Content="{DynamicResource L.VerifyEnqueue}" Style="{StaticResource PrimaryButtonStyle}"
+                                MinWidth="120" Click="VerifyEnqueueButton_Click"/>
                     </StackPanel>
                 </Grid>
 
-                <!-- ===== Repair panel ===== -->
-                <Grid x:Name="RepairPanel" Visibility="Collapsed">
+                <!-- ===== Queue panel ===== -->
+                <Grid x:Name="QueuePanel" Visibility="Collapsed">
                     <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Margin="0,0,0,14">
-                        <TextBlock Text="{DynamicResource L.NavRepair}" Style="{StaticResource TitleTextStyle}"/>
-                        <TextBlock Text="{DynamicResource L.RepairSubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
+                        <TextBlock Text="{DynamicResource L.NavQueue}" Style="{StaticResource TitleTextStyle}"/>
+                        <TextBlock Text="{DynamicResource L.QueueSubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
                     </StackPanel>
 
-                    <Border Grid.Row="1" Style="{StaticResource CardStyle}">
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource L.Par2File}" Style="{StaticResource FieldLabelStyle}"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <TextBox x:Name="RepairPathBox" MinHeight="34" Grid.Column="0" TextChanged="RepairTarget_TextChanged"/>
-                                <Button x:Name="RepairBrowseButton" Content="{DynamicResource L.Browse}" Grid.Column="1"
-                                        Style="{StaticResource SecondaryButtonStyle}" Margin="8,0,0,0" Click="RepairBrowseButton_Click"/>
+                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0" MinHeight="150">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="12,10,12,10">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                    <Button x:Name="StartQueueButton" Content="{DynamicResource L.StartQueue}" Style="{StaticResource PrimaryButtonStyle}"
+                                            IsEnabled="False" Click="StartQueueButton_Click"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button x:Name="RemoveQueueButton" Content="{DynamicResource L.Remove}" Style="{StaticResource SubtleButtonStyle}"
+                                            IsEnabled="False" Click="RemoveQueueButton_Click"/>
+                                    <Button x:Name="ClearFinishedButton" Content="{DynamicResource L.ClearFinished}" Style="{StaticResource SubtleButtonStyle}"
+                                            Margin="4,0,0,0" IsEnabled="False" Click="ClearFinishedButton_Click"/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Border Grid.Row="1" Background="{DynamicResource SurfaceAltBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,1">
+                                <Grid Margin="20,6,20,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32"/>
+                                        <ColumnDefinition Width="88"/>
+                                        <ColumnDefinition Width="72"/>
+                                        <ColumnDefinition Width="220"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Grid.Column="0" Grid.ColumnSpan="2" Text="{DynamicResource L.ResColStatus}" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="2" Text="{DynamicResource L.QColKind}" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="3" Text="{DynamicResource L.ColName}" Style="{StaticResource HintTextStyle}"/>
+                                    <TextBlock Grid.Column="4" Text="{DynamicResource L.QColDetail}" Style="{StaticResource HintTextStyle}"/>
+                                </Grid>
+                            </Border>
+
+                            <Grid Grid.Row="2">
+                                <ListView x:Name="QueueListView" BorderThickness="0" Background="Transparent"
+                                          ItemContainerStyle="{StaticResource FileListItemStyle}"
+                                          SelectionMode="Single" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                          SelectionChanged="QueueListView_SelectionChanged">
+                                    <ListView.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="32"/>
+                                                    <ColumnDefinition Width="88"/>
+                                                    <ColumnDefinition Width="72"/>
+                                                    <ColumnDefinition Width="220"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0" Text="{Binding StatusIcon}" FontSize="15" VerticalAlignment="Center">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource IconGlyphStyle}">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Running">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Success">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Warning">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Error">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Grid.Column="1" Text="{Binding StatusText}" VerticalAlignment="Center" FontSize="12">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Running">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Success">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Warning">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding StateKind}" Value="Error">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                                <TextBlock Grid.Column="2" Text="{Binding KindText}" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding Title}" VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Par2Path}"/>
+                                                <TextBlock Grid.Column="4" Text="{Binding Detail}" VerticalAlignment="Center" FontSize="12"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Detail}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListView.ItemTemplate>
+                                </ListView>
+
+                                <StackPanel x:Name="QueueEmptyHint" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                            IsHitTestVisible="False" Margin="0,6,0,6">
+                                    <TextBlock Text="&#xE8FD;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="26"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}" Opacity="0.7"/>
+                                    <TextBlock Text="{DynamicResource L.QueueEmpty}" FontSize="14"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Margin="10,0,0,0"/>
+                                </StackPanel>
                             </Grid>
-                            <TextBlock Style="{StaticResource HintTextStyle}" Margin="0,8,0,0"
-                                       Text="{DynamicResource L.RepairHint}"/>
+                        </Grid>
+                    </Border>
+
+                    <Grid Grid.Row="2" Margin="0,12,0,0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+                        <controls:VerifyResultView x:Name="QueueResultView" Grid.Row="0" MaxHeight="380"/>
+                        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+                            <Button x:Name="QueueRepairNowButton" Content="{DynamicResource L.RepairNow}" Style="{StaticResource SecondaryButtonStyle}"
+                                    Visibility="Collapsed" Click="QueueRepairNowButton_Click"/>
                         </StackPanel>
-                    </Border>
-
-                    <Border x:Name="RepairBanner" Grid.Row="2" Visibility="Collapsed" CornerRadius="6"
-                            Padding="12,9" Margin="0,12,0,0" BorderThickness="1">
-                        <TextBlock x:Name="RepairBannerText" TextWrapping="Wrap" FontSize="13"/>
-                    </Border>
-
-                    <controls:VerifyResultView x:Name="RepairResultView" Grid.Row="3" Margin="0,12,0,0"/>
-
-                    <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                        <Button x:Name="RepairStartButton" Content="{DynamicResource L.RepairStart}" Style="{StaticResource PrimaryButtonStyle}"
-                                MinWidth="120" Click="RepairStartButton_Click"/>
-                    </StackPanel>
+                    </Grid>
                 </Grid>
 
                 <!-- ===== Settings panel ===== -->
