@@ -52,11 +52,11 @@
         <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,0,10">
             <StackPanel>
                 <DockPanel>
-                    <TextBlock x:Name="BlockSummaryText" Text="" FontSize="12"
-                               Foreground="{DynamicResource TextPrimaryBrush}"
-                               VerticalAlignment="Center"/>
                     <TextBlock x:Name="RecoverySummaryText" DockPanel.Dock="Right" Text="" FontSize="12"
                                Foreground="{DynamicResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"/>
+                    <TextBlock x:Name="BlockSummaryText" Text="" FontSize="12"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
                                VerticalAlignment="Center"/>
                 </DockPanel>
                 <ProgressBar x:Name="BlocksProgress" Height="8" Margin="0,8,0,0" Minimum="0" Maximum="100" Value="0"

@@ -229,19 +229,6 @@ public static class CreatePlanResolver
             return 0;
         }
 
-        // Effective recoverable data uses actual source bytes per block, accounting for block padding.
-        var effectiveRecoverableBytes = recoveryBlocks * totalSourceBytes / sourceBlocks;
-
-        // Approximate PAR2 packet overhead: file description, slice checksums, main packet, creator,
-        // recovery slice headers (64 + 4 bytes), and the critical packets bundled in each recovery volume.
-        var files = Math.Max(1, fileCount);
-        var fileDescriptionBytes = 128.0 * files;
-        var sliceChecksumBytes = 80.0 * files + sourceBlocks * 20.0;
-        var mainPacketBytes = 76.0 + 16.0 * files;
-        var creatorBytes = 108.0;
-        var criticalBytes = mainPacketBytes + fileDescriptionBytes + sliceChecksumBytes;
-        var mainIndexBytes = criticalBytes + creatorBytes;
-
         // par2cmdline stores each critical packet floor(log2(blocksInVolume)) + 1 times in that volume.
         var recoveryBlockInt = Math.Max(1, (int)Math.Round(recoveryBlocks));
         var volumeBlocks = GetUniformVolumeBlocks(recoveryBlockInt, recoveryFileCount);
