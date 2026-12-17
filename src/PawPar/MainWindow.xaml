@@ -298,9 +298,11 @@
                                         </StackPanel>
                                         <StackPanel Width="112">
                                             <TextBlock Text="{DynamicResource L.RecoveryFiles}" Style="{StaticResource FieldLabelStyle}"/>
-                                            <TextBox x:Name="RecoveryFilesBox" MaxLength="2" MinHeight="36"
-                                                     TextChanged="EstimateOption_Changed"
-                                                     ToolTip="{DynamicResource L.TipRecoveryFiles}"/>
+                                            <ComboBox x:Name="RecoveryFilesCombo" MinHeight="36" HorizontalAlignment="Stretch"
+                                                      SelectionChanged="EstimateOption_Changed"
+                                                      ToolTip="{DynamicResource L.TipRecoveryFiles}">
+                                                <ComboBoxItem Content="{DynamicResource L.Auto}"/>
+                                            </ComboBox>
                                         </StackPanel>
                                     </WrapPanel>
                                 </StackPanel>
@@ -535,9 +537,11 @@
                                         </StackPanel>
                                         <StackPanel Grid.Column="4">
                                             <TextBlock Text="{DynamicResource L.DefaultRecoveryFiles}" Style="{StaticResource FieldLabelStyle}"/>
-                                            <TextBox x:Name="DefaultRecoveryFilesBox" MaxLength="2" MinHeight="36"
-                                                     ToolTip="{DynamicResource L.DefaultRecoveryFilesTip}"
-                                                     TextChanged="SettingsDefaults_Changed"/>
+                                            <ComboBox x:Name="DefaultRecoveryFilesCombo" MinHeight="36" HorizontalAlignment="Stretch"
+                                                      ToolTip="{DynamicResource L.DefaultRecoveryFilesTip}"
+                                                      SelectionChanged="SettingsDefaults_Changed">
+                                                <ComboBoxItem Content="{DynamicResource L.Auto}"/>
+                                            </ComboBox>
                                         </StackPanel>
                                     </Grid>
                                     <TextBlock Text="{DynamicResource L.DefaultsHint}" Style="{StaticResource HintTextStyle}" Margin="0,10,0,0"/>

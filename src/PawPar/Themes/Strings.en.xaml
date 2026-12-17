@@ -46,7 +46,7 @@
     <sys:String x:Key="L.SizingLimited">Limited (-l)</sys:String>
     <sys:String x:Key="L.TipSizing">Variable: par2 default; Uniform: -u; Limited: -l</sys:String>
     <sys:String x:Key="L.RecoveryFiles">Recovery files</sys:String>
-    <sys:String x:Key="L.TipRecoveryFiles">Default 4; leave blank for automatic (1–31)</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">Auto: choose by recovery block count and packet overhead; or pin 1–31</sys:String>
     <sys:String x:Key="L.MemoryLimit">Memory limit (MB)</sys:String>
     <sys:String x:Key="L.TipMemory">Leave blank for backend default (par2 -m)</sys:String>
     <sys:String x:Key="L.Threads">Threads</sys:String>
@@ -61,8 +61,10 @@
     <sys:String x:Key="L.EstimateEmpty">Add files to see source block, recovery block, and size estimates.</sys:String>
     <sys:String x:Key="L.EstimateInvalidRedundancy">Estimate: enter a redundancy between 1 and 100.</sys:String>
     <sys:String x:Key="L.EstimateInvalidBlocks">Estimate: enter a recovery block count between 1 and 65535.</sys:String>
+    <sys:String x:Key="L.EstimateTooManyBlocks">Estimate: {0} source blocks exceed the limit of {1}; increase block size or use fewer files.</sys:String>
     <sys:String x:Key="L.VolumeLimited">limited size (-l)</sys:String>
     <sys:String x:Key="L.VolumeCount">{0} recovery file(s) (~{1} each)</sys:String>
+    <sys:String x:Key="L.VolumeAutoCount">auto: {0} recovery file(s) (~{1} each)</sys:String>
     <sys:String x:Key="L.VolumeAuto">volumes auto</sys:String>
     <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks · ~{3} recovery data · {4} · {5}</sys:String>
     <sys:String x:Key="L.EfficiencyEstimate">efficiency ~{0:0.#}% (est. packet overhead)</sys:String>
@@ -101,8 +103,8 @@
     <sys:String x:Key="L.DefaultsHint">Changes apply to the Create page immediately. Temporary edits on the Create page will not overwrite these defaults.</sys:String>
     <sys:String x:Key="L.DefaultRedundancy">Default redundancy (%)</sys:String>
     <sys:String x:Key="L.DefaultBlockSize">Default block size</sys:String>
-    <sys:String x:Key="L.DefaultRecoveryFiles">Default recovery files (optional)</sys:String>
-    <sys:String x:Key="L.DefaultRecoveryFilesTip">Default 4; leave blank for automatic (1–31).</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFiles">Default recovery files</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFilesTip">Auto (recommended): choose by recovery block count and packet overhead; or pin 1–31.</sys:String>
     <sys:String x:Key="L.SectionCleanup">Post-repair cleanup</sys:String>
     <sys:String x:Key="L.CleanupHint">Runs only after a successful repair. All options are off by default. Enable "Move to Recycle Bin" to make deleted files recoverable.</sys:String>
     <sys:String x:Key="L.CleanupBackups">Delete .1 backup files</sys:String>
@@ -182,7 +184,8 @@
     <sys:String x:Key="L.WarnSelectFilesFirst">Add files or folders to protect first.</sys:String>
     <sys:String x:Key="L.WarnEnterRedundancy">Enter a redundancy between 1 and 100.</sys:String>
     <sys:String x:Key="L.WarnEnterBlocks">Enter a recovery block count between 1 and 65535.</sys:String>
-    <sys:String x:Key="L.WarnEnterRecoveryFiles">Leave recovery files blank, or enter a value between 1 and 31.</sys:String>
+    <sys:String x:Key="L.WarnEnterRecoveryFiles">Choose Auto for recovery files, or a value between 1 and 31.</sys:String>
+    <sys:String x:Key="L.WarnTooManySourceBlocks">The source block count exceeds the PAR2 limit ({0}). Choose a larger block size or fewer files.</sys:String>
     <sys:String x:Key="L.WarnEnterOutput">Specify the output PAR2 file path.</sys:String>
     <sys:String x:Key="L.ErrInvalidOutput">Invalid output path: </sys:String>
     <sys:String x:Key="L.ErrInvalidOutputPath">Invalid output path.</sys:String>

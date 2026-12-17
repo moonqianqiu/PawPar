@@ -5,8 +5,8 @@ namespace PawPar.Services;
 
 public sealed class AppSettings
 {
-    public const int CurrentVersion = 2;
-    public const int DefaultRecoveryFileCount = 4;
+    public const int CurrentVersion = 3;
+    public const int DefaultRecoveryFileCount = 0; // 0 = automatic
 
     public int SettingsVersion { get; set; }
     public string Theme { get; set; } = "System";
@@ -74,13 +74,19 @@ public static class SettingsService
                 var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
                 if (settings.SettingsVersion < AppSettings.CurrentVersion)
                 {
-                    // Version 1 left recovery file count empty (0) by default; new default is 4.
-                    if (settings.RecoveryFileCount == 0)
+                    // Version 2 defaulted to 4 recovery files. Version 3 uses 0 = automatic
+                    // and migrates the previous default value to automatic mode.
+                    if (settings.SettingsVersion < 3 && settings.RecoveryFileCount == 4)
                     {
                         settings.RecoveryFileCount = AppSettings.DefaultRecoveryFileCount;
                     }
 
                     settings.SettingsVersion = AppSettings.CurrentVersion;
+                }
+
+                if (settings.RecoveryFileCount is < 0 or > 31)
+                {
+                    settings.RecoveryFileCount = AppSettings.DefaultRecoveryFileCount;
                 }
 
                 return settings;

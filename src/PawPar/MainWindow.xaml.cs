@@ -63,23 +63,26 @@ public partial class MainWindow : Window
             _ => 0
         };
         LanguageCombo.SelectedIndex = Loc.IsEnglish ? 1 : 0;
+        AddRecoveryFileOptions(RecoveryFilesCombo);
+        AddRecoveryFileOptions(DefaultRecoveryFilesCombo);
+
         var initialRedundancy = Math.Clamp(_settings.Redundancy, 1, 100);
         var initialBlockSize = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
-        var initialRecoveryFiles = _settings.RecoveryFileCount is >= 1 and <= 31
-            ? _settings.RecoveryFileCount.ToString()
-            : "";
+        var initialRecoveryFileIndex = _settings.RecoveryFileCount is >= 1 and <= 31
+            ? _settings.RecoveryFileCount
+            : 0;
 
         RedundancyBox.Text = initialRedundancy.ToString();
         RedundancySlider.Value = initialRedundancy;
         BlockSizeCombo.SelectedIndex = initialBlockSize;
-        RecoveryFilesBox.Text = initialRecoveryFiles;
+        RecoveryFilesCombo.SelectedIndex = initialRecoveryFileIndex;
         SizingCombo.SelectedIndex = 0;
         PercentModeRadio.IsChecked = true;
         BaseDirBox.TextChanged += (_, _) => UpdateEstimate();
 
         DefaultRedundancyBox.Text = initialRedundancy.ToString();
         DefaultBlockSizeCombo.SelectedIndex = initialBlockSize;
-        DefaultRecoveryFilesBox.Text = initialRecoveryFiles;
+        DefaultRecoveryFilesCombo.SelectedIndex = initialRecoveryFileIndex;
         CleanupBackupsCheck.IsChecked = _settings.CleanupBackups;
         CleanupVolumesCheck.IsChecked = _settings.CleanupRecoveryVolumes;
         CleanupRecycleCheck.IsChecked = _settings.CleanupUseRecycleBin;
@@ -256,22 +259,13 @@ public partial class MainWindow : Window
             changed = true;
         }
 
-        var recoveryText = DefaultRecoveryFilesBox.Text.Trim();
-        if (recoveryText.Length == 0)
+        var recoverySelection = DefaultRecoveryFilesCombo.SelectedIndex is >= 1 and <= 31
+            ? DefaultRecoveryFilesCombo.SelectedIndex
+            : 0;
+        if (_settings.RecoveryFileCount != recoverySelection)
         {
-            if (_settings.RecoveryFileCount != 0)
-            {
-                _settings.RecoveryFileCount = 0;
-                changed = true;
-            }
-        }
-        else if (int.TryParse(recoveryText, out var recovery) && recovery is >= 1 and <= 31)
-        {
-            if (_settings.RecoveryFileCount != recovery)
-            {
-                _settings.RecoveryFileCount = recovery;
-                changed = true;
-            }
+            _settings.RecoveryFileCount = recoverySelection;
+            changed = true;
         }
 
         if (changed)
@@ -291,9 +285,9 @@ public partial class MainWindow : Window
         RedundancyBox.Text = redundancy.ToString();
         RedundancySlider.Value = redundancy;
         BlockSizeCombo.SelectedIndex = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
-        RecoveryFilesBox.Text = _settings.RecoveryFileCount is >= 1 and <= 31
-            ? _settings.RecoveryFileCount.ToString()
-            : "";
+        RecoveryFilesCombo.SelectedIndex = _settings.RecoveryFileCount is >= 1 and <= 31
+            ? _settings.RecoveryFileCount
+            : 0;
 
         _syncingNumbers = false;
         _initializing = wasInitializing;
@@ -939,12 +933,12 @@ public partial class MainWindow : Window
 
     private void SizingCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (RecoveryFilesBox is null)
+        if (RecoveryFilesCombo is null)
         {
             return;
         }
 
-        RecoveryFilesBox.IsEnabled = SizingCombo.SelectedIndex != 2;
+        RecoveryFilesCombo.IsEnabled = SizingCombo.SelectedIndex != 2;
         UpdateEstimate();
     }
 
@@ -1022,16 +1016,17 @@ public partial class MainWindow : Window
         var blockSize = GetSelectedBlockSize();
         if (blockSize == 0)
         {
-            blockSize = ResolveAutoBlockSize(totalSize);
+            blockSize = CreatePlanResolver.ResolveAutoBlockSize(sizes, totalSize, maxFile);
         }
 
-        long sourceBlocks = 0;
-        foreach (var size in sizes)
+        var sourceBlocks = CreatePlanResolver.CountSourceBlocks(sizes, blockSize);
+        if (sourceBlocks > CreatePlanResolver.MaxSourceBlocks)
         {
-            if (size > 0)
-            {
-                sourceBlocks += (size + blockSize - 1) / blockSize;
-            }
+            EstimateText.Text = Loc.T(
+                "L.EstimateTooManyBlocks",
+                sourceBlocks.ToString("N0"),
+                CreatePlanResolver.MaxSourceBlocks.ToString("N0"));
+            return;
         }
 
         var recoveryBlocks = 0.0;
@@ -1075,30 +1070,35 @@ public partial class MainWindow : Window
         var recoveryBytes = (long)(recoveryBlocks * blockSize);
         var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
         var recoveryBlockInt = Math.Max(1, (int)Math.Round(recoveryBlocks));
-        var recoveryFilesValid = int.TryParse(RecoveryFilesBox.Text.Trim(), out var requestedFiles) &&
-            requestedFiles is >= 1 and <= 31;
+        var recoverySelection = RecoveryFilesCombo.SelectedIndex is >= 1 and <= 31
+            ? RecoveryFilesCombo.SelectedIndex
+            : 0;
+        var autoRecoveryFiles = sizingIndex != 2 && recoverySelection == 0;
         var effectiveRecoveryFiles = sizingIndex == 2
-            ? EstimateRecoveryFileCount(recoveryBlocks)
-            : recoveryFilesValid
-                ? Math.Min(requestedFiles, recoveryBlockInt)
-                : EstimateRecoveryFileCount(recoveryBlocks);
+            ? EstimateLimitedRecoveryFileCount(recoveryBlocks)
+            : autoRecoveryFiles
+                ? CreatePlanResolver.ResolveAutoRecoveryFileCount(
+                    totalSize, sourceBlocks, recoveryBlockInt, blockSize, files.Count)
+                : Math.Min(recoverySelection, recoveryBlockInt);
+        effectiveRecoveryFiles = Math.Max(1, effectiveRecoveryFiles);
 
         string volumePart;
         if (sizingIndex == 2)
         {
             volumePart = Loc.T("L.VolumeLimited");
         }
-        else if (recoveryFilesValid)
+        else if (autoRecoveryFiles)
         {
-            volumePart = Loc.T("L.VolumeCount", effectiveRecoveryFiles,
+            volumePart = Loc.T("L.VolumeAutoCount", effectiveRecoveryFiles,
                 TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles))));
         }
         else
         {
-            volumePart = Loc.T("L.VolumeAuto");
+            volumePart = Loc.T("L.VolumeCount", effectiveRecoveryFiles,
+                TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles))));
         }
 
-        var efficiency = EstimateEfficiency(
+        var efficiency = CreatePlanResolver.EstimateEfficiency(
             totalSize, sourceBlocks, recoveryBlocks, blockSize, files.Count, effectiveRecoveryFiles);
 
         EstimateText.Text = Loc.T("L.EstimateFormat",
@@ -1110,76 +1110,10 @@ public partial class MainWindow : Window
             Loc.T("L.EfficiencyEstimate", efficiency));
     }
 
-    private static long ResolveAutoBlockSize(long totalSize)
-    {
-        // par2cmdline default tries to keep the block count around 2000.
-        var perBlock = (totalSize + 1999) / 2000;
-        return Math.Max(4, ((perBlock + 3) / 4) * 4);
-    }
-
-    private static int EstimateRecoveryFileCount(double recoveryBlocks)
+    private static int EstimateLimitedRecoveryFileCount(double recoveryBlocks)
     {
         var blocks = Math.Max(1, (int)Math.Round(recoveryBlocks));
         return Math.Max(1, (int)Math.Floor(Math.Log2(blocks)) + 1);
-    }
-
-    private static double EstimateEfficiency(
-        long totalSourceBytes,
-        long sourceBlocks,
-        double recoveryBlocks,
-        long blockSize,
-        int fileCount,
-        int recoveryFileCount)
-    {
-        if (totalSourceBytes <= 0 || sourceBlocks <= 0 || recoveryBlocks <= 0 || blockSize <= 0)
-        {
-            return 0;
-        }
-
-        // Effective recoverable data uses actual source bytes per block, accounting for block padding.
-        var effectiveRecoverableBytes = recoveryBlocks * totalSourceBytes / sourceBlocks;
-
-        // Approximate PAR2 packet overhead: file description, slice checksums, main packet, creator,
-        // recovery slice headers (64 + 4 bytes), and the critical packets bundled in each recovery volume.
-        var files = Math.Max(1, fileCount);
-        var fileDescriptionBytes = 128.0 * files;
-        var sliceChecksumBytes = 80.0 * files + sourceBlocks * 20.0;
-        var mainPacketBytes = 76.0 + 16.0 * files;
-        var creatorBytes = 108.0;
-        var criticalBytes = mainPacketBytes + fileDescriptionBytes + sliceChecksumBytes;
-        var mainIndexBytes = criticalBytes + creatorBytes;
-
-        // par2cmdline evenly splits recovery blocks across volumes, then stores each critical packet
-        // floor(log2(blocksInVolume)) + 1 times in that volume.
-        var volumeCount = Math.Max(1, recoveryFileCount);
-        var recoveryBlockInt = Math.Max(1, (int)Math.Round(recoveryBlocks));
-        var baseBlocks = recoveryBlockInt / volumeCount;
-        var remainder = recoveryBlockInt % volumeCount;
-        var volumeIndexBytes = creatorBytes * volumeCount;
-        for (var i = 0; i < volumeCount; i++)
-        {
-            var blocksInVolume = baseBlocks + (i < remainder ? 1 : 0);
-            if (blocksInVolume <= 0)
-            {
-                continue;
-            }
-
-            var copies = 0;
-            for (var t = blocksInVolume; t > 0; t >>= 1)
-            {
-                copies++;
-            }
-
-            volumeIndexBytes += criticalBytes * copies;
-        }
-
-        var totalPar2Bytes = recoveryBlocks * (blockSize + 68.0)
-            + mainIndexBytes
-            + volumeIndexBytes;
-
-        return totalPar2Bytes > 0
-            ? Math.Clamp(effectiveRecoverableBytes / totalPar2Bytes * 100.0, 0, 100)
-            : 0;
     }
 
     private static long GetPar2SetTotalBytes(string par2Path)
@@ -1304,14 +1238,23 @@ public partial class MainWindow : Window
 
         var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
         var recoveryFiles = 0;
+        var autoRecoveryFiles = false;
         if (sizingIndex != 2)
         {
-            var recoveryText = RecoveryFilesBox.Text.Trim();
-            if (recoveryText.Length > 0 &&
-                (!int.TryParse(recoveryText, out recoveryFiles) || recoveryFiles is < 1 or > 31))
+            var recoverySelection = RecoveryFilesCombo.SelectedIndex;
+            if (recoverySelection is < 0 or > 31)
             {
                 ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnEnterRecoveryFiles"));
                 return;
+            }
+
+            if (recoverySelection == 0)
+            {
+                autoRecoveryFiles = true;
+            }
+            else
+            {
+                recoveryFiles = recoverySelection;
             }
         }
 
@@ -1371,7 +1314,7 @@ public partial class MainWindow : Window
         }
 
         long sourceBytes = 0;
-        long sourceBlocksForRun = 0;
+        long maxFileSize = 0;
         var fileSizes = new List<long>(files.Count);
         foreach (var file in files)
         {
@@ -1387,28 +1330,49 @@ public partial class MainWindow : Window
 
             fileSizes.Add(length);
             sourceBytes += length;
+            if (length > maxFileSize)
+            {
+                maxFileSize = length;
+            }
         }
 
         var runBlockSize = GetSelectedBlockSize();
         if (runBlockSize == 0)
         {
-            runBlockSize = ResolveAutoBlockSize(sourceBytes);
+            runBlockSize = CreatePlanResolver.ResolveAutoBlockSize(fileSizes, sourceBytes, maxFileSize);
         }
 
-        foreach (var size in fileSizes)
+        var sourceBlocksForRun = CreatePlanResolver.CountSourceBlocks(fileSizes, runBlockSize);
+        if (sourceBlocksForRun > CreatePlanResolver.MaxSourceBlocks)
         {
-            if (size > 0)
-            {
-                sourceBlocksForRun += (size + runBlockSize - 1) / runBlockSize;
-            }
+            ShowBanner(
+                CreateBanner,
+                CreateBannerText,
+                BannerKind.Warning,
+                Loc.T(
+                    "L.WarnTooManySourceBlocks",
+                    CreatePlanResolver.MaxSourceBlocks.ToString("N0")));
+            return;
         }
 
         var expectedRecoveryBlocks = percentMode
             ? (int)Math.Max(1, Math.Round(sourceBlocksForRun * redundancy / 100.0))
             : recoveryBlockCount;
-        if (sizingIndex != 2 && recoveryFiles > 0)
+        if (sizingIndex != 2)
         {
-            recoveryFiles = Math.Min(recoveryFiles, Math.Max(1, expectedRecoveryBlocks));
+            if (autoRecoveryFiles)
+            {
+                recoveryFiles = CreatePlanResolver.ResolveAutoRecoveryFileCount(
+                    sourceBytes,
+                    sourceBlocksForRun,
+                    expectedRecoveryBlocks,
+                    runBlockSize,
+                    files.Count);
+            }
+            else if (recoveryFiles > 0)
+            {
+                recoveryFiles = Math.Min(recoveryFiles, Math.Max(1, expectedRecoveryBlocks));
+            }
         }
 
         var customBase = BaseDirBox.Text.Trim().Trim('"');
@@ -1458,11 +1422,9 @@ public partial class MainWindow : Window
             args.Add("-c" + recoveryBlockCount);
         }
 
-        var blockSize = GetSelectedBlockSize();
-        if (blockSize > 0)
-        {
-            args.Add("-s" + blockSize);
-        }
+        // Always pass the resolved block size, including in Auto mode, so the backend
+        // uses the same block size that the estimate and plan were based on.
+        args.Add("-s" + runBlockSize);
 
         if (sizingIndex == 1)
         {
@@ -1640,6 +1602,14 @@ public partial class MainWindow : Window
             + Path.DirectorySeparatorChar;
 
         return Normalize(path).StartsWith(Normalize(root), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static void AddRecoveryFileOptions(ComboBox combo)
+    {
+        for (var i = 1; i <= 31; i++)
+        {
+            combo.Items.Add(i.ToString());
+        }
     }
 
     private long GetSelectedBlockSize() => BlockSizeCombo.SelectedIndex switch
