@@ -38,6 +38,11 @@ public sealed class Par2Runner
         Action<Par2Progress> onProgress,
         CancellationToken cancellationToken)
     {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return new Par2RunResult { ExitCode = -1, Canceled = true };
+        }
+
         var log = new StringBuilder();
         var utf8 = new UTF8Encoding(false);
 
@@ -98,11 +103,11 @@ public sealed class Par2Runner
 
         using var registration = cancellationToken.Register(() =>
         {
-            canceled = true;
             try
             {
                 if (!process.HasExited)
                 {
+                    canceled = true;
                     process.Kill(entireProcessTree: true);
                 }
             }
@@ -127,7 +132,7 @@ public sealed class Par2Runner
             {
                 ExitCode = -1,
                 Canceled = canceled,
-                Log = log.ToString(),
+                Log = GetLog(),
                 Error = ex.Message
             };
         }
@@ -135,8 +140,16 @@ public sealed class Par2Runner
         return new Par2RunResult
         {
             ExitCode = process.ExitCode,
-            Canceled = canceled || cancellationToken.IsCancellationRequested,
-            Log = log.ToString()
+            Canceled = canceled,
+            Log = GetLog()
         };
+
+        string GetLog()
+        {
+            lock (log)
+            {
+                return log.ToString();
+            }
+        }
     }
 }

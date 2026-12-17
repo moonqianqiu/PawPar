@@ -3,6 +3,7 @@ using PawPar.Services;
 
 namespace PawPar.Tests;
 
+[Collection("Localization")]
 public class Par2OutputParserTests
 {
     [Fact]
@@ -184,7 +185,7 @@ public class Par2OutputParserTests
         var progress = Par2OutputParser.TryParse("Constructing: 50%");
 
         Assert.NotNull(progress);
-        Assert.Equal("L.PhaseConstructing", progress.Phase);
+        Assert.Equal(Loc.T("L.PhaseConstructing"), progress.Phase);
         Assert.Equal(50, progress.Percent);
     }
 
@@ -194,16 +195,16 @@ public class Par2OutputParserTests
         var progress = Par2OutputParser.TryParse("Repairing: done.");
 
         Assert.NotNull(progress);
-        Assert.StartsWith("L.PhaseRepairing", progress.Phase);
+        Assert.StartsWith(Loc.T("L.PhaseRepairing"), progress.Phase);
         Assert.Null(progress.Percent);
     }
 
     [Fact]
     public void TryParse_KnownPhrasesAndUnknownLines()
     {
-        Assert.Equal("L.PhaseMatrix", Par2OutputParser.TryParse("Computing Reed Solomon matrix.")?.Phase);
-        Assert.Equal("L.PhaseWriteRecovery", Par2OutputParser.TryParse("Writing recovery packets")?.Phase);
-        Assert.Equal("L.PhaseVerifyingRepaired", Par2OutputParser.TryParse("Verifying repaired files")?.Phase);
+        Assert.Equal(Loc.T("L.PhaseMatrix"), Par2OutputParser.TryParse("Computing Reed Solomon matrix.")?.Phase);
+        Assert.Equal(Loc.T("L.PhaseWriteRecovery"), Par2OutputParser.TryParse("Writing recovery packets")?.Phase);
+        Assert.Equal(Loc.T("L.PhaseVerifyingRepaired"), Par2OutputParser.TryParse("Verifying repaired files")?.Phase);
         Assert.Null(Par2OutputParser.TryParse("Loading: abc%"));
         Assert.Null(Par2OutputParser.TryParse("some unrelated log line"));
     }

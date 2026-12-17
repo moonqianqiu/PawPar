@@ -1,4 +1,5 @@
 using System.IO;
+using PawPar.Models;
 using PawPar.Services;
 
 namespace PawPar.Tests;
@@ -159,5 +160,68 @@ public class CleanupServiceTests
         Assert.Equal(0, failed);
         Assert.False(System.IO.File.Exists(one));
         Assert.False(System.IO.File.Exists(two));
+    }
+
+    [Fact]
+    public void GetRecoverySetTotalBytes_IgnoresUnrelatedLookAlikeFiles()
+    {
+        using var temp = new TempDirectory();
+        var main = temp.File("data.par2", "main");
+        temp.File("data.vol00+01.par2", "vol12");
+        temp.File("data.volcano.par2", new string('x', 100));
+        temp.File("data.vol.par2", new string('x', 100));
+        temp.File("data.par2.bak", new string('x', 100));
+
+        var total = CleanupService.GetRecoverySetTotalBytes(main);
+
+        Assert.Equal(9, total);
+    }
+
+    [Fact]
+    public void CompletePendingVolumeCleanup_KeepsVolumesWhenVerifyFailed()
+    {
+        using var temp = new TempDirectory();
+        var main = temp.File("data.par2");
+        var vol = temp.File("data.vol00+01.par2");
+        var task = new QueueTask
+        {
+            Kind = QueueTaskKind.Verify,
+            Request = new Par2RunRequest(),
+            Par2Path = main,
+            PendingVolumeCleanupPar2Path = main,
+            PendingVolumeCleanupUseRecycleBin = false
+        };
+
+        var summary = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: false);
+
+        Assert.NotEqual("", summary);
+        Assert.True(System.IO.File.Exists(main));
+        Assert.True(System.IO.File.Exists(vol));
+        Assert.Equal("", task.PendingVolumeCleanupPar2Path);
+        Assert.False(task.PendingVolumeCleanupUseRecycleBin);
+    }
+
+    [Fact]
+    public void CompletePendingVolumeCleanup_DeletesVolumesWhenVerifyPassed()
+    {
+        using var temp = new TempDirectory();
+        var main = temp.File("data.par2");
+        var vol = temp.File("data.vol00+01.par2");
+        var task = new QueueTask
+        {
+            Kind = QueueTaskKind.Verify,
+            Request = new Par2RunRequest(),
+            Par2Path = main,
+            PendingVolumeCleanupPar2Path = main,
+            PendingVolumeCleanupUseRecycleBin = false
+        };
+
+        var summary = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true);
+
+        Assert.NotEqual("", summary);
+        Assert.False(System.IO.File.Exists(main));
+        Assert.False(System.IO.File.Exists(vol));
+        Assert.Equal("", task.PendingVolumeCleanupPar2Path);
+        Assert.False(task.PendingVolumeCleanupUseRecycleBin);
     }
 }

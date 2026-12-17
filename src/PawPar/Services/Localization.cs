@@ -16,9 +16,29 @@ public static class Loc
 
     public static bool IsEnglish => Language == English;
 
+    private static volatile IReadOnlyDictionary<string, string>? _strings;
+
     public static void Apply(string? language)
     {
         Language = string.Equals(language, English, StringComparison.OrdinalIgnoreCase) ? English : Chinese;
+
+        // Load into a plain dictionary so background threads (for example par2 output
+        // parsing) can translate phase names without touching WPF resources off the UI thread.
+        var replacement = new ResourceDictionary
+        {
+            Source = new Uri($"/PawPar;component/Themes/Strings.{Language}.xaml", UriKind.Relative)
+        };
+        var strings = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var key in replacement.Keys)
+        {
+            if (key is string name && replacement[name] is string value)
+            {
+                strings[name] = value;
+            }
+        }
+
+        _strings = strings;
+
         var app = Application.Current;
         if (app is null)
         {
@@ -37,11 +57,6 @@ public static class Loc
             }
         }
 
-        var replacement = new ResourceDictionary
-        {
-            Source = new Uri($"Themes/Strings.{Language}.xaml", UriKind.Relative)
-        };
-
         if (index >= 0)
         {
             dictionaries[index] = replacement;
@@ -54,7 +69,14 @@ public static class Loc
 
     public static string T(string key)
     {
-        if (Application.Current?.TryFindResource(key) is string value)
+        var strings = _strings;
+        if (strings is not null && strings.TryGetValue(key, out var cached))
+        {
+            return cached;
+        }
+
+        var app = Application.Current;
+        if (app is not null && app.Dispatcher.CheckAccess() && app.TryFindResource(key) is string value)
         {
             return value;
         }

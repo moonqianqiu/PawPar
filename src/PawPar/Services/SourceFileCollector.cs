@@ -165,4 +165,8 @@ public static class SourceFileCollector
     /// </summary>
     public static string FormatRelativeArgument(string relativePath) =>
         relativePath.StartsWith('@') ? "." + Path.DirectorySeparatorChar + relativePath : relativePath;
+
+    /// <summary>Builds the par2 command line for a verify/repair target next to its working directory.</summary>
+    public static List<string> BuildTargetArguments(string operation, string par2Path) =>
+        [operation, "--", FormatRelativeArgument(Path.GetFileName(par2Path))];
 }

@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using Microsoft.VisualBasic.FileIO;
+using PawPar.Models;
 
 namespace PawPar.Services;
 
@@ -151,6 +152,25 @@ public static class CleanupService
             .Where(file => !existingFiles.Contains(file))
             .ToList();
 
+    /// <summary>Total size of the main .par2 file and its matching volumes, excluding unrelated look-alikes.</summary>
+    public static long GetRecoverySetTotalBytes(string par2Path)
+    {
+        long total = 0;
+        foreach (var file in FindRecoveryVolumes(par2Path))
+        {
+            try
+            {
+                total += new FileInfo(file).Length;
+            }
+            catch
+            {
+                // File may have disappeared or be inaccessible.
+            }
+        }
+
+        return total;
+    }
+
     public static (int Deleted, int Failed) DeleteFiles(IEnumerable<string> paths, bool useRecycleBin)
     {
         var deleted = 0;
@@ -187,6 +207,57 @@ public static class CleanupService
         }
 
         return (deleted, failed);
+    }
+
+    public static string DeleteAndSummarize(IEnumerable<string> paths, bool useRecycleBin)
+    {
+        var distinct = paths.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (distinct.Count == 0)
+        {
+            return "";
+        }
+
+        var (deleted, failed) = DeleteFiles(distinct, useRecycleBin);
+        if (deleted == 0 && failed == 0)
+        {
+            return "";
+        }
+
+        var key = (deleted > 0, failed > 0, useRecycleBin) switch
+        {
+            (_, true, true) => "L.CleanupDoneRecycledFailed",
+            (_, true, false) => "L.CleanupDoneFailed",
+            (_, false, true) => "L.CleanupDoneRecycled",
+            _ => "L.CleanupDone"
+        };
+
+        return failed > 0
+            ? Loc.T(key, deleted, failed)
+            : Loc.T(key, deleted);
+    }
+
+    /// <summary>
+    /// Finishes recovery-volume cleanup deferred to a post-repair verify task.
+    /// Volumes are deleted only when verification passed; otherwise they are kept for further recovery.
+    /// </summary>
+    public static string CompletePendingVolumeCleanup(QueueTask task, bool verifyPassed)
+    {
+        var par2Path = task.PendingVolumeCleanupPar2Path;
+        var useRecycleBin = task.PendingVolumeCleanupUseRecycleBin;
+        task.PendingVolumeCleanupPar2Path = "";
+        task.PendingVolumeCleanupUseRecycleBin = false;
+
+        if (string.IsNullOrEmpty(par2Path))
+        {
+            return "";
+        }
+
+        if (!verifyPassed)
+        {
+            return Loc.T("L.CleanupKeptAfterVerify");
+        }
+
+        return DeleteAndSummarize(FindRecoveryVolumes(par2Path), useRecycleBin);
     }
 
     private static bool IsSameOrChild(string path, string root)

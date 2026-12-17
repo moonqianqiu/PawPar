@@ -252,6 +252,7 @@
     <sys:String x:Key="L.CleanupDoneFailed">已清理 {0} 个文件，{1} 个未能删除</sys:String>
     <sys:String x:Key="L.CleanupDoneRecycledFailed">已清理 {0} 个文件（已移至回收站），{1} 个未能删除</sys:String>
     <sys:String x:Key="L.CleanupDeferred">恢复卷将在复验后清理</sys:String>
+    <sys:String x:Key="L.CleanupKeptAfterVerify">复验未通过，已保留恢复卷</sys:String>
     <sys:String x:Key="L.ConfirmExitTitle">还有等待任务</sys:String>
     <sys:String x:Key="L.ConfirmExitPending">队列中还有 {0} 个等待任务，退出后不会保留。仍要退出吗？</sys:String>
 </ResourceDictionary>

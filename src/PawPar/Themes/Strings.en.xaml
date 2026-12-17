@@ -252,6 +252,7 @@
     <sys:String x:Key="L.CleanupDoneFailed">Cleaned up {0} file(s), {1} failed</sys:String>
     <sys:String x:Key="L.CleanupDoneRecycledFailed">Cleaned up {0} file(s) (moved to Recycle Bin), {1} failed</sys:String>
     <sys:String x:Key="L.CleanupDeferred">Recovery files will be cleaned up after re-verify</sys:String>
+    <sys:String x:Key="L.CleanupKeptAfterVerify">Recovery files kept because verification did not pass</sys:String>
     <sys:String x:Key="L.ConfirmExitTitle">Waiting tasks remain</sys:String>
     <sys:String x:Key="L.ConfirmExitPending">There are {0} waiting task(s) left in the queue. They will not be kept after exit. Exit anyway?</sys:String>
 </ResourceDictionary>

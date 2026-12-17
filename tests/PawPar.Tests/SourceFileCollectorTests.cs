@@ -60,6 +60,17 @@ public class SourceFileCollectorTests
     }
 
     [Fact]
+    public void BuildTargetArguments_EscapesAtPrefixedTargetName()
+    {
+        Assert.Equal(
+            ["verify", "--", "." + System.IO.Path.DirectorySeparatorChar + "@at.par2"],
+            SourceFileCollector.BuildTargetArguments("verify", System.IO.Path.Combine("C:\\data", "@at.par2")));
+        Assert.Equal(
+            ["repair", "--", "data.par2"],
+            SourceFileCollector.BuildTargetArguments("repair", System.IO.Path.Combine("C:\\data", "data.par2")));
+    }
+
+    [Fact]
     public void IsSameOrChild_RequiresDirectoryBoundary()
     {
         using var temp = new TempDirectory();

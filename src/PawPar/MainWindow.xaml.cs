@@ -1194,56 +1194,6 @@ public partial class MainWindow : Window
             Loc.T("L.EfficiencyEstimate", efficiency));
     }
 
-    private static long GetPar2SetTotalBytes(string par2Path)
-    {
-        if (string.IsNullOrEmpty(par2Path))
-        {
-            return 0;
-        }
-
-        var directory = Path.GetDirectoryName(par2Path);
-        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
-        {
-            return 0;
-        }
-
-        long total = 0;
-        try
-        {
-            if (File.Exists(par2Path))
-            {
-                total += new FileInfo(par2Path).Length;
-            }
-        }
-        catch
-        {
-            // Ignore unreadable files.
-        }
-
-        var baseName = Path.GetFileNameWithoutExtension(par2Path);
-        try
-        {
-            foreach (var volume in Directory.EnumerateFiles(
-                         directory, baseName + ".vol*.par2", SearchOption.TopDirectoryOnly))
-            {
-                try
-                {
-                    total += new FileInfo(volume).Length;
-                }
-                catch
-                {
-                    // Ignore unreadable files.
-                }
-            }
-        }
-        catch
-        {
-            // Ignore directory enumeration errors.
-        }
-
-        return total;
-    }
-
     private void BrowseBaseDirButton_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFolderDialog
@@ -1847,7 +1797,7 @@ public partial class MainWindow : Window
                     Operation = Par2Operation.Verify,
                     BackendPath = BackendLocator.Par2Path,
                     WorkingDirectory = directory,
-                    Arguments = new List<string> { "verify", "--", Path.GetFileName(target.FullPath) }
+                    Arguments = SourceFileCollector.BuildTargetArguments("verify", target.FullPath)
                 },
                 Par2Path = target.FullPath,
                 Title = target.Name,
@@ -1973,7 +1923,7 @@ public partial class MainWindow : Window
                 Operation = Par2Operation.Repair,
                 BackendPath = BackendLocator.Par2Path,
                 WorkingDirectory = directory,
-                Arguments = new List<string> { "repair", "--", Path.GetFileName(source.Par2Path) }
+                Arguments = SourceFileCollector.BuildTargetArguments("repair", source.Par2Path)
             },
             Par2Path = source.Par2Path,
             Title = source.Title
@@ -1997,7 +1947,7 @@ public partial class MainWindow : Window
                 Operation = Par2Operation.Verify,
                 BackendPath = BackendLocator.Par2Path,
                 WorkingDirectory = directory,
-                Arguments = new List<string> { "verify", "--", Path.GetFileName(source.Par2Path) }
+                Arguments = SourceFileCollector.BuildTargetArguments("verify", source.Par2Path)
             },
             Par2Path = source.Par2Path,
             Title = source.Title,
@@ -2272,7 +2222,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void VerifyCreatedButton_Click(object sender, RoutedEventArgs e)
+    private void VerifyCreatedButton_Click(object sender, RoutedEventArgs e)
     {
         if (IsBusy || string.IsNullOrEmpty(_lastPar2Path) || !File.Exists(_lastPar2Path))
         {
@@ -2286,7 +2236,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        _queue.Add(new QueueTask
+        var verify = new QueueTask
         {
             Kind = QueueTaskKind.Verify,
             Request = new Par2RunRequest
@@ -2294,15 +2244,17 @@ public partial class MainWindow : Window
                 Operation = Par2Operation.Verify,
                 BackendPath = BackendLocator.Par2Path,
                 WorkingDirectory = directory,
-                Arguments = new List<string> { "verify", "--", Path.GetFileName(par2) }
+                Arguments = SourceFileCollector.BuildTargetArguments("verify", par2)
             },
             Par2Path = par2,
             Title = Path.GetFileName(par2)
-        });
+        };
 
+        InsertPendingTaskFirst(verify);
         QueueNav.IsChecked = true;
+        UpdateQueueControls();
         UpdateQueueNavText();
-        await StartQueueAsync();
+        _ = RunTasksAsync([verify]);
     }
 
     // ---------- Task execution ----------
@@ -2512,6 +2464,12 @@ public partial class MainWindow : Window
         {
             task.SetState(QueueTaskState.Canceled, "L.QStatusCanceled");
             task.SetDetailText("");
+            var cleanupNote = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true);
+            if (cleanupNote.Length > 0)
+            {
+                task.SetDetailText(cleanupNote);
+            }
+
             StatusText.Text = Loc.T("L.StatusCanceled");
             return null;
         }
@@ -2527,6 +2485,12 @@ public partial class MainWindow : Window
             };
             task.SetState(QueueTaskState.Error, statusKey);
             task.SetDetailKey(result.PreflightKey!, result.PreflightArgs);
+            var cleanupNote = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true);
+            if (cleanupNote.Length > 0)
+            {
+                task.SetDetailText(task.Detail + " · " + cleanupNote);
+            }
+
             StatusText.Text = Loc.T(statusTextKey);
             return null;
         }
@@ -2535,6 +2499,12 @@ public partial class MainWindow : Window
         {
             task.SetState(QueueTaskState.Error, "L.QStatusFailed");
             task.SetDetailText(result.Error);
+            var cleanupNote = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: true);
+            if (cleanupNote.Length > 0)
+            {
+                task.SetDetailText(task.Detail + " · " + cleanupNote);
+            }
+
             StatusText.Text = Loc.T("L.StatusStartFailed");
             SetLogVisible(true);
             AppendLog(Loc.T("L.ErrBackendStart") + result.Error);
@@ -2562,7 +2532,7 @@ public partial class MainWindow : Window
                     var stats = Par2OutputParser.ParseCreateStats(result.Log);
                     if (task.SourceBytes > 0 && stats is { SourceBlockCount: > 0, RecoveryBlockCount: > 0 })
                     {
-                        var totalPar2Bytes = GetPar2SetTotalBytes(task.Par2Path);
+                        var totalPar2Bytes = CleanupService.GetRecoverySetTotalBytes(task.Par2Path);
                         if (totalPar2Bytes > 0)
                         {
                             var effectiveBytes = stats.RecoveryBlockCount *
@@ -2635,8 +2605,7 @@ public partial class MainWindow : Window
 
                 if (!string.IsNullOrEmpty(task.PendingVolumeCleanupPar2Path))
                 {
-                    var cleanupSummary = RunVolumeCleanup(
-                        task.PendingVolumeCleanupPar2Path, task.PendingVolumeCleanupUseRecycleBin);
+                    var cleanupSummary = CleanupService.CompletePendingVolumeCleanup(task, verifyPassed: result.ExitCode == 0);
                     if (cleanupSummary.Length > 0)
                     {
                         task.SetDetailText(task.Detail + " · " + cleanupSummary);
@@ -2678,7 +2647,9 @@ public partial class MainWindow : Window
                         var deferVolumes = cleanupContext.DeleteVolumes && verify is not null;
                         if (cleanupContext.DeleteVolumes && !deferVolumes)
                         {
-                            var volumeSummary = RunVolumeCleanup(cleanupContext.Par2Path, cleanupContext.UseRecycleBin);
+                            var volumeSummary = CleanupService.DeleteAndSummarize(
+                                CleanupService.FindRecoveryVolumes(cleanupContext.Par2Path),
+                                cleanupContext.UseRecycleBin);
                             if (volumeSummary.Length > 0)
                             {
                                 parts.Add(volumeSummary);
@@ -2737,37 +2708,7 @@ public partial class MainWindow : Window
             context.Directory,
             report.Files.Select(f => f.Name),
             context.ExistingBackups);
-        return DeleteAndSummarize(backups, context.UseRecycleBin);
-    }
-
-    private static string RunVolumeCleanup(string par2Path, bool useRecycleBin) =>
-        DeleteAndSummarize(CleanupService.FindRecoveryVolumes(par2Path), useRecycleBin);
-
-    private static string DeleteAndSummarize(IEnumerable<string> toDelete, bool useRecycleBin)
-    {
-        var distinct = toDelete.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        if (distinct.Count == 0)
-        {
-            return "";
-        }
-
-        var (deleted, failed) = CleanupService.DeleteFiles(distinct, useRecycleBin);
-        if (deleted == 0 && failed == 0)
-        {
-            return "";
-        }
-
-        var key = (deleted > 0, failed > 0, useRecycleBin) switch
-        {
-            (_, true, true) => "L.CleanupDoneRecycledFailed",
-            (_, true, false) => "L.CleanupDoneFailed",
-            (_, false, true) => "L.CleanupDoneRecycled",
-            _ => "L.CleanupDone"
-        };
-
-        return failed > 0
-            ? Loc.T(key, deleted, failed)
-            : Loc.T(key, deleted);
+        return CleanupService.DeleteAndSummarize(backups, context.UseRecycleBin);
     }
 
     private void CancelButton_Click(object sender, RoutedEventArgs e)

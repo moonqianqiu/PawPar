@@ -86,6 +86,10 @@ $bytes = New-Object byte[] (4MB)
 (New-Object System.Random 7).NextBytes($bytes)
 [System.IO.File]::WriteAllBytes($data, $bytes)
 $origHash = (Get-FileHash -LiteralPath $data -Algorithm SHA256).Hash
+# Unrelated file matching the "data.vol*.par2" wildcard must not inflate the efficiency calculation.
+$volcanoBytes = New-Object byte[] (1MB)
+(New-Object System.Random 5).NextBytes($volcanoBytes)
+[System.IO.File]::WriteAllBytes((Join-Path $dir 'data.volcano.par2'), $volcanoBytes)
 
 $script:p = $null
 $script:root = $null
@@ -240,6 +244,10 @@ try {
     Assert-True ($r -eq 'ok') 'create run-now completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     Assert-True (Test-Path -LiteralPath $par2) 'data.par2 generated'
     Assert-True ((Count-Rows '已完成.*创建') -eq 1) 'create row shows done'
+    $createRow = [string]((Get-QueueRows) | Where-Object { $_ -match '已完成.*创建' } | Select-Object -First 1)
+    $eff = 0.0
+    if ($createRow -match '实际效率\s+([\d.]+)%') { $eff = [double]$Matches[1] }
+    Assert-True ($eff -ge 80) 'efficiency ignores unrelated vol-like par2 files' "row=$createRow"
 
     Write-Host 'P2: auto-repair + auto re-verify'
     Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 500
@@ -439,6 +447,30 @@ try {
     Assert-True (-not (Test-Path -LiteralPath $cpar2)) 'main par2 removed after re-verify'
     Assert-True (@(Get-ChildItem -LiteralPath $dir -Filter 'cdata.vol*.par2').Count -eq 0) 'recovery volumes removed after re-verify'
     Assert-True ((Count-Rows '恢复卷将在复验后清理') -ge 1) 'repair row notes deferred cleanup'
+    Stop-App
+
+    Write-Host 'P11: @-prefixed target verify and VerifyCreated isolation'
+    $at = Join-Path $dir '@at.bin'
+    $atBytes = New-Object byte[] 65536
+    (New-Object System.Random 17).NextBytes($atBytes)
+    [System.IO.File]::WriteAllBytes($at, $atBytes)
+    $atPar2 = Join-Path $dir '@at.par2'
+    Start-App @('"' + $at + '"')
+    Invoke-El (Find-Id 'CreateRunButton')
+    $r = Wait-Until { (Test-Path -LiteralPath $atPar2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
+    Assert-True ($r -eq 'ok') '@-prefixed source create completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 400
+    Add-Par2ViaDialog $par2
+    Invoke-El (Find-Id 'VerifyQueueButton'); Start-Sleep -Milliseconds 500
+    Select-El (Find-Id 'QueueNav'); Start-Sleep -Milliseconds 400
+    $r = Wait-Until { (Count-Rows '等待中.*校验') -eq 1 } 10
+    Assert-True ($r -eq 'ok') 'unrelated verify task waits before VerifyCreated' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Select-El (Find-Id 'CreateNav'); Start-Sleep -Milliseconds 400
+    Invoke-El (Find-Id 'VerifyCreatedButton')
+    $r = Wait-Until { ((Count-Rows '完好.*校验') -ge 1) -and ((Count-Rows '等待中.*校验') -eq 1) } 20
+    Assert-True ($r -eq 'ok') 'VerifyCreated verifies @-prefixed set without starting other pending tasks' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Assert-True ((Count-Rows '完好.*校验.*@at\.par2') -eq 1) '@-prefixed target verify succeeds' "rows=$((Get-QueueRows) -join ' ;; ')"
+    Assert-True ((Count-Rows '等待中.*校验.*data\.par2') -eq 1) 'unrelated pending verify task stays waiting'
 } catch {
     $script:failures++
     Write-Host "  [FAIL] unexpected error: $($_.Exception.Message)"
