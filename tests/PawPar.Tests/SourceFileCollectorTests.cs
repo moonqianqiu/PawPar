@@ -52,6 +52,74 @@ public class SourceFileCollectorTests
     }
 
     [Fact]
+    public void ScanEntries_SkipsDirectoryJunctionsInsteadOfDuplicatingFiles()
+    {
+        using var temp = new TempDirectory();
+        var realDir = System.IO.Path.Combine(temp.Path, "real");
+        var file = temp.File("real\\a.bin", "abc");
+        var link = JunctionHelper.Create(System.IO.Path.Combine(temp.Path, "link"), realDir);
+        try
+        {
+            var entries = new[]
+            {
+                new TargetEntry { FullPath = temp.Path, IsFolder = true, SizeBytes = 3 }
+            };
+
+            var items = SourceFileCollector.ScanEntries(entries);
+
+            var only = Assert.Single(items);
+            Assert.Equal(file, only.FullPath);
+        }
+        finally
+        {
+            JunctionHelper.Remove(link);
+        }
+    }
+
+    [Fact]
+    public void ScanEntries_IgnoresCyclicDirectoryJunction()
+    {
+        using var temp = new TempDirectory();
+        var root = System.IO.Path.Combine(temp.Path, "keep");
+        var file = temp.File("keep\\a.bin", "abc");
+        var link = JunctionHelper.Create(System.IO.Path.Combine(root, "loop"), root);
+        try
+        {
+            var entries = new[]
+            {
+                new TargetEntry { FullPath = root, IsFolder = true, SizeBytes = 3 }
+            };
+
+            var items = SourceFileCollector.ScanEntries(entries);
+
+            var only = Assert.Single(items);
+            Assert.Equal(file, only.FullPath);
+        }
+        finally
+        {
+            JunctionHelper.Remove(link);
+        }
+    }
+
+    [Fact]
+    public void GetFolderSize_SkipsDirectoryJunctionsInsteadOfDoubleCounting()
+    {
+        using var temp = new TempDirectory();
+        var realDir = System.IO.Path.Combine(temp.Path, "real");
+        temp.File("real\\a.bin", "12345");
+        temp.File("top.bin", "123");
+        var link = JunctionHelper.Create(System.IO.Path.Combine(temp.Path, "link"), realDir);
+        try
+        {
+            Assert.Equal(8, SourceFileCollector.GetFolderSize(temp.Path));
+        }
+        finally
+        {
+            JunctionHelper.Remove(link);
+        }
+    }
+
+    [Fact]
     public void FormatRelativeArgument_EscapesLeadingAtSign()
     {
         Assert.Equal("." + System.IO.Path.DirectorySeparatorChar + "@data.bin", SourceFileCollector.FormatRelativeArgument("@data.bin"));

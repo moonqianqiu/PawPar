@@ -12,6 +12,83 @@ public sealed record SourceFileItem(string FullPath, long Length);
 public static class SourceFileCollector
 {
     private static readonly Regex VolumeSuffixRegex = new(@"\.vol\d+[+-]\d+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    /// <summary>
+    /// Recursively enumerates files without following directory reparse points (junctions/symlinks),
+    /// preventing cycles and duplicate paths. Unreadable subdirectories are skipped instead of
+    /// aborting the whole scan.
+    /// </summary>
+    public static List<string> EnumerateFilesSafely(string root)
+    {
+        var result = new List<string>();
+        var pending = new Stack<string>();
+        pending.Push(root);
+
+        while (pending.Count > 0)
+        {
+            var directory = pending.Pop();
+
+            List<string> files;
+            try
+            {
+                files = Directory.EnumerateFiles(directory).ToList();
+            }
+            catch
+            {
+                files = new List<string>();
+            }
+
+            result.AddRange(files);
+
+            List<string> subdirectories;
+            try
+            {
+                subdirectories = Directory.EnumerateDirectories(directory).ToList();
+            }
+            catch
+            {
+                subdirectories = new List<string>();
+            }
+
+            foreach (var subdirectory in subdirectories)
+            {
+                try
+                {
+                    var attributes = File.GetAttributes(subdirectory);
+                    if ((attributes & FileAttributes.ReparsePoint) != 0)
+                    {
+                        continue;
+                    }
+
+                    pending.Push(subdirectory);
+                }
+                catch
+                {
+                    // Skip folders that disappeared or became inaccessible.
+                }
+            }
+        }
+
+        return result;
+    }
+
+    public static long GetFolderSize(string folder)
+    {
+        long total = 0;
+        foreach (var file in EnumerateFilesSafely(folder))
+        {
+            try
+            {
+                total += new FileInfo(file).Length;
+            }
+            catch
+            {
+                // Skip inaccessible files.
+            }
+        }
+
+        return total;
+    }
+
     public static List<SourceFileItem> ScanEntries(IEnumerable<TargetEntry> entries)
     {
         var result = new List<SourceFileItem>();
@@ -58,16 +135,9 @@ public static class SourceFileCollector
         {
             if (entry.IsFolder)
             {
-                try
+                foreach (var file in EnumerateFilesSafely(entry.FullPath))
                 {
-                    foreach (var file in Directory.EnumerateFiles(entry.FullPath, "*", SearchOption.AllDirectories))
-                    {
-                        TryAdd(file);
-                    }
-                }
-                catch
-                {
-                    // Skip folders that became inaccessible.
+                    TryAdd(file);
                 }
             }
             else if (File.Exists(entry.FullPath))

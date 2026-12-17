@@ -131,6 +131,26 @@ public class CleanupServiceTests
     }
 
     [Fact]
+    public void SnapshotBackupLikeFiles_SkipsDirectoryJunctionsInsteadOfListingDuplicates()
+    {
+        using var temp = new TempDirectory();
+        var realDir = System.IO.Path.Combine(temp.Path, "real");
+        var backup = temp.File("real\\doc.pdf.1");
+        var link = JunctionHelper.Create(System.IO.Path.Combine(temp.Path, "link"), realDir);
+        try
+        {
+            var snapshot = CleanupService.SnapshotBackupLikeFiles(temp.Path);
+
+            var only = Assert.Single(snapshot);
+            Assert.Equal(System.IO.Path.GetFullPath(backup), only, ignoreCase: true);
+        }
+        finally
+        {
+            JunctionHelper.Remove(link);
+        }
+    }
+
+    [Fact]
     public void FindNewRecoveryFiles_ReturnsOnlyFilesMissingFromSnapshot()
     {
         using var temp = new TempDirectory();

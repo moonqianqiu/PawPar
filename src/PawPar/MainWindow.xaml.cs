@@ -690,7 +690,7 @@ public partial class MainWindow : Window
         {
             if (Directory.Exists(path))
             {
-                var fullFolder = Path.GetFullPath(path).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                var fullFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
                 if (_entries.Any(x => string.Equals(x.FullPath, fullFolder, StringComparison.OrdinalIgnoreCase)))
                 {
                     continue;
@@ -700,7 +700,7 @@ public partial class MainWindow : Window
                 {
                     FullPath = fullFolder,
                     IsFolder = true,
-                    SizeBytes = GetFolderSize(fullFolder)
+                    SizeBytes = SourceFileCollector.GetFolderSize(fullFolder)
                 });
                 changed = true;
             }
@@ -740,31 +740,6 @@ public partial class MainWindow : Window
         RefreshCreateSummary();
     }
 
-    private static long GetFolderSize(string folder)
-    {
-        try
-        {
-            long total = 0;
-            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
-            {
-                try
-                {
-                    total += new FileInfo(file).Length;
-                }
-                catch
-                {
-                    // Skip inaccessible files.
-                }
-            }
-
-            return total;
-        }
-        catch
-        {
-            return 0;
-        }
-    }
-
     private void ApplyDefaultOutputPath()
     {
         if (_entries.Count == 0)
@@ -778,8 +753,15 @@ public partial class MainWindow : Window
 
         if (first.IsFolder)
         {
-            directory = Path.GetDirectoryName(first.FullPath);
-            baseName = new DirectoryInfo(first.FullPath).Name;
+            var normalized = Path.TrimEndingDirectorySeparator(first.FullPath);
+            directory = Path.GetDirectoryName(normalized);
+            if (string.IsNullOrEmpty(directory))
+            {
+                // A drive root has no parent directory; place the recovery file inside it.
+                directory = normalized;
+            }
+
+            baseName = Path.GetFileName(normalized);
             if (string.IsNullOrEmpty(baseName))
             {
                 baseName = "recovery";

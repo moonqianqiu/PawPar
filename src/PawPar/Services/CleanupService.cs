@@ -19,7 +19,7 @@ public static class CleanupService
         var snapshot = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            foreach (var file in Directory.EnumerateFiles(directory, "*", System.IO.SearchOption.AllDirectories))
+            foreach (var file in SourceFileCollector.EnumerateFilesSafely(directory))
             {
                 if (BackupSuffixRegex.IsMatch(Path.GetFileName(file)))
                 {
