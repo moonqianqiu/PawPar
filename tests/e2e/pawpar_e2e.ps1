@@ -201,11 +201,19 @@ function Same-Hash { return ((Get-FileHash -LiteralPath $data -Algorithm SHA256)
 function Read-Settings { return Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json }
 function Select-QueueRows([string]$pattern, [int]$skip = 0) {
     $matched = @((Get-QueueItems) | Where-Object { $_.Text -match $pattern } | Select-Object -Skip $skip)
-    foreach ($m in $matched) {
-        $m.Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).AddToSelection()
+    $qlv = Find-Id 'QueueListView'
+    $selection = $qlv.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+    $selected = 0
+    for ($attempt = 0; $attempt -lt 4; $attempt++) {
+        foreach ($m in $matched) {
+            $item = $m.Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
+            if (-not $item.Current.IsSelected) { $item.AddToSelection() }
+        }
+        Start-Sleep -Milliseconds 300
+        $selected = @($selection.Current.GetSelection()).Count
+        if ($selected -ge $matched.Count) { return $matched.Count }
     }
-    Start-Sleep -Milliseconds 300
-    return $matched.Count
+    return $selected
 }
 function Open-ConfirmDialog([int]$timeoutMs = 6000) {
     $deadline = [DateTime]::Now.AddMilliseconds($timeoutMs)
@@ -471,6 +479,21 @@ try {
     Assert-True ($r -eq 'ok') 'VerifyCreated verifies @-prefixed set without starting other pending tasks' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     Assert-True ((Count-Rows '完好.*校验.*@at\.par2') -eq 1) '@-prefixed target verify succeeds' "rows=$((Get-QueueRows) -join ' ;; ')"
     Assert-True ((Count-Rows '等待中.*校验.*data\.par2') -eq 1) 'unrelated pending verify task stays waiting'
+    Stop-App
+
+    Write-Host 'P12: stale recovery volume blocks new create'
+    $sdata = Join-Path $dir 'sdata.bin'
+    $sbytes = New-Object byte[] 65536
+    (New-Object System.Random 19).NextBytes($sbytes)
+    [System.IO.File]::WriteAllBytes($sdata, $sbytes)
+    $spar2 = Join-Path $dir 'sdata.par2'
+    [System.IO.File]::WriteAllText((Join-Path $dir 'sdata.vol0+1.par2'), 'stale')
+    Start-App @('"' + $sdata + '"')
+    Invoke-El (Find-Id 'CreateRunButton')
+    $r = Wait-Until { Has-Text '输出文件已存在' } 8
+    Assert-True ($r -eq 'ok') 'stale recovery volume shows existing-output warning' "wait=$r texts=$((Texts-Of $script:root) -join ' | ')"
+    Start-Sleep -Milliseconds 500
+    Assert-True (-not (Test-Path -LiteralPath $spar2)) 'stale volume conflict does not start par2'
 } catch {
     $script:failures++
     Write-Host "  [FAIL] unexpected error: $($_.Exception.Message)"

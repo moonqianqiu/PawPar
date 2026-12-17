@@ -50,6 +50,22 @@ public class CreatePreflightTests
     }
 
     [Fact]
+    public void Check_CreateRejectsExistingRecoveryVolumesWhenMainIsMissing()
+    {
+        using var temp = new TempDirectory();
+        var backend = temp.File("par2.exe", "x");
+        temp.File("data.bin", "content");
+        temp.File("out.vol00+01.par2", "stale");
+        var output = System.IO.Path.Combine(temp.Path, "out.par2");
+
+        var issue = CreatePreflight.Check(CreateRequest(temp.Path, backend, "create", "--", output, "data.bin"));
+
+        Assert.NotNull(issue);
+        Assert.Equal("L.QDetailOutputExists", issue!.DetailKey);
+        Assert.Equal("out.par2", issue.Args[0]);
+    }
+
+    [Fact]
     public void Check_CreateRejectsMissingOrEmptySources()
     {
         using var temp = new TempDirectory();

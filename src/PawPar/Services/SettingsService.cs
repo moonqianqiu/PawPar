@@ -53,10 +53,23 @@ public static class SettingsService
 
         try
         {
-            var probe = Path.Combine(exeDirectory, ".pawpar-write-test");
-            File.WriteAllText(probe, "");
-            File.Delete(probe);
-            return exeDirectory;
+            var probe = Path.Combine(exeDirectory, ".pawpar-write-test-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                File.WriteAllText(probe, "");
+                return exeDirectory;
+            }
+            finally
+            {
+                try
+                {
+                    File.Delete(probe);
+                }
+                catch
+                {
+                    // Best-effort probe cleanup.
+                }
+            }
         }
         catch
         {

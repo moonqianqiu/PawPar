@@ -41,7 +41,9 @@ public static class CreatePreflight
         }
 
         var outputFull = ResolvePath(request.WorkingDirectory, args[separator + 1]);
-        if (File.Exists(outputFull) || Directory.Exists(outputFull))
+        if (File.Exists(outputFull) ||
+            Directory.Exists(outputFull) ||
+            CleanupService.FindRecoveryVolumes(outputFull).Count > 0)
         {
             return new PreflightIssue("L.QDetailOutputExists", new object?[] { Path.GetFileName(outputFull) });
         }

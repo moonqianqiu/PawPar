@@ -50,6 +50,7 @@ public partial class MainWindow : Window
     private string _backendVersion = "";
     private int _uniformRecoveryIndex;
     private bool _syncingRecoveryFiles;
+    private bool _closeRequestedAfterCancel;
     private int _entriesVersion;
     private int _scannedEntriesVersion = -1;
     private List<SourceFileItem> _scannedSources = new();
@@ -169,8 +170,36 @@ public partial class MainWindow : Window
         }
     }
 
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        if (!_initializing && !IsBusy && _mode == 0 && _scannedEntriesVersion != -1)
+        {
+            _scannedEntriesVersion = -1;
+            UpdateEstimate();
+        }
+    }
+
     private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (IsBusy)
+        {
+            // Finish cancellation and partial-file cleanup before the dispatcher shuts down.
+            _closeRequestedAfterCancel = true;
+            try
+            {
+                _cts?.Cancel();
+            }
+            catch
+            {
+                // Ignore.
+            }
+
+            StatusText.Text = Loc.T("L.StatusCanceling");
+            e.Cancel = true;
+            return;
+        }
+
         var pendingCount = _queue.Count(t => t.State == QueueTaskState.Pending);
         if (pendingCount > 0)
         {
@@ -192,17 +221,14 @@ public partial class MainWindow : Window
         SettingsService.Save(_settings);
 
         ThemeManager.EffectiveThemeChanged -= ThemeManager_EffectiveThemeChanged;
+    }
 
-        if (_running)
+    private void CloseIfRequestedAfterCancel()
+    {
+        if (_closeRequestedAfterCancel)
         {
-            try
-            {
-                _cts?.Cancel();
-            }
-            catch
-            {
-                // Ignore.
-            }
+            _closeRequestedAfterCancel = false;
+            Close();
         }
     }
 
@@ -409,6 +435,13 @@ public partial class MainWindow : Window
         else if (_mode == 2)
         {
             ShowSelectedQueueDetail();
+        }
+        else if (_mode == 0 && !_initializing && !IsBusy)
+        {
+            // Re-scan sources when returning to the Create page so external file changes
+            // are reflected in the summary and estimate.
+            _scannedEntriesVersion = -1;
+            UpdateEstimate();
         }
 
         if (DragOverlay.Visibility == Visibility.Visible)
@@ -888,14 +921,15 @@ public partial class MainWindow : Window
 
     private void BrowseOutputButton_Click(object sender, RoutedEventArgs e)
     {
+        var rawOutput = OutputPathBox.Text.Trim().Trim('"');
         var dialog = new SaveFileDialog
         {
             Title = Loc.T("L.DialogSavePar2"),
             Filter = Loc.T("L.FilterPar2"),
             DefaultExt = ".par2",
             AddExtension = true,
-            OverwritePrompt = true,
-            FileName = Path.GetFileName(OutputPathBox.Text).Trim()
+            OverwritePrompt = false,
+            FileName = Path.GetFileName(rawOutput).Trim()
         };
 
         if (string.IsNullOrEmpty(dialog.FileName) || dialog.FileName == ".par2")
@@ -903,7 +937,7 @@ public partial class MainWindow : Window
             dialog.FileName = "recovery.par2";
         }
 
-        var currentDir = Path.GetDirectoryName(OutputPathBox.Text.Trim().Trim('"'));
+        var currentDir = Path.GetDirectoryName(rawOutput);
         if (!string.IsNullOrEmpty(currentDir) && Directory.Exists(currentDir))
         {
             dialog.InitialDirectory = currentDir;
@@ -1328,9 +1362,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (File.Exists(outputFull) || Directory.Exists(outputFull))
+        var outputConflict = File.Exists(outputFull) || Directory.Exists(outputFull)
+            ? outputFull
+            : CleanupService.FindRecoveryVolumes(outputFull).FirstOrDefault();
+        if (outputConflict is not null)
         {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.ErrOutputExists") + outputFull);
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.ErrOutputExists") + outputConflict);
             return;
         }
 
@@ -2167,6 +2204,7 @@ public partial class MainWindow : Window
             _queueLoopActive = false;
             UpdateQueueControls();
             UpdateQueueNavText();
+            CloseIfRequestedAfterCancel();
         }
     }
 
@@ -2219,6 +2257,7 @@ public partial class MainWindow : Window
             _queueLoopActive = false;
             UpdateQueueControls();
             UpdateQueueNavText();
+            CloseIfRequestedAfterCancel();
         }
     }
 
