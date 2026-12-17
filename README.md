@@ -40,7 +40,7 @@ artifacts/obj/PawPar/<Configuration>/   中间文件
 dotnet build src\PawPar\PawPar.csproj -c Release -r win-x64
 ```
 
-输出位于 `artifacts\bin\PawPar\release_win-x64\`，可直接运行其中的 `PawPar.exe`（同目录的 `backend\par2.exe` 为 par2cmdline 2.0.0）。`artifacts/` 已在 `.gitignore` 中忽略，仓库根目录不再生成 `publish/`。
+输出位于 `artifacts\bin\PawPar\release_win-x64\`，可直接运行其中的 `PawPar.exe`（同目录的 `backend\par2.exe` 为 par2cmdline 2.0.0）。`artifacts/` 已在 `.gitignore` 中忽略，源码目录和仓库根目录都不会生成构建产物。
 
 ## 测试
 
@@ -48,9 +48,9 @@ dotnet build src\PawPar\PawPar.csproj -c Release -r win-x64
 dotnet test PawPar.slnx -c Release
 ```
 
-单元测试位于 `tests/PawPar.Tests`（xUnit），覆盖 par2 输出解析、块大小 / 恢复卷自动规划与修复后清理逻辑；CI 在构建后会执行该测试。
+单元测试位于 `tests/PawPar.Tests`（xUnit），覆盖 par2 输出解析、块大小 / 恢复块换算 / 分卷布局自动规划、源文件收集、创建前预检与修复后清理逻辑；CI 在构建后会执行该测试。
 
-端到端 UI 自动化测试位于 `tests/e2e/pawpar_e2e.ps1`，会驱动真实的 `PawPar.exe` 验证创建、自动修复、修复后复验、队列多选与退出确认等流程（使用临时目录，并自动备份 / 还原 exe 旁的 `settings.json`）。先构建 `win-x64` Release，再用 Windows PowerShell 5.1 运行：
+端到端 UI 自动化测试位于 `tests/e2e/pawpar_e2e.ps1`，会驱动真实的 `PawPar.exe` 验证创建（含可变分卷与输出路径冲突校验）、自动修复、修复后复验及恢复卷延迟清理、缺失源文件预检、队列多选与退出确认等流程（使用临时目录，并自动备份 / 还原 exe 旁的 `settings.json`）。先构建 `win-x64` Release，再用 Windows PowerShell 5.1 运行：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\e2e\pawpar_e2e.ps1
@@ -79,8 +79,8 @@ git push origin v0.2.0
 本地试发布单文件版本：
 
 ```powershell
-dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish\framework-dependent
-dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish\self-contained
+dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o artifacts\publish\framework-dependent
+dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o artifacts\publish\self-contained
 ```
 
 ## 命令行参数
@@ -100,7 +100,7 @@ Directory.Build.props 将 bin / obj 统一重定向到根目录 artifacts/
 src/PawPar/           WPF 应用源码
   Assets/             应用图标
   Models/             数据模型
-  Services/           主题、设置、本地化（Loc）、清理、DWM 外观、par2 进程执行与输出解析
+  Services/           主题、设置、本地化（Loc）、清理、DWM 外观、par2 进程执行、输出解析、源文件收集与创建前预检
   Themes/             浅色 / 深色配色、控件样式与中英文字符串资源
   MainWindow.xaml     主界面
 tests/PawPar.Tests/   单元测试（xUnit）

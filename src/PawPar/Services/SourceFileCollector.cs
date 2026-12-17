@@ -1,0 +1,168 @@
+using System.IO;
+using System.Text.RegularExpressions;
+using PawPar.Models;
+
+namespace PawPar.Services;
+
+public sealed record SourceFileItem(string FullPath, long Length);
+
+/// <summary>
+/// Expands create-page entries into the concrete, non-empty source files passed to par2.
+/// </summary>
+public static class SourceFileCollector
+{
+    private static readonly Regex VolumeSuffixRegex = new(@"\.vol\d+[+-]\d+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    public static List<SourceFileItem> ScanEntries(IEnumerable<TargetEntry> entries)
+    {
+        var result = new List<SourceFileItem>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void TryAdd(string path)
+        {
+            string full;
+            try
+            {
+                full = Path.GetFullPath(path);
+            }
+            catch
+            {
+                return;
+            }
+
+            if (!seen.Add(full))
+            {
+                return;
+            }
+
+            long length;
+            try
+            {
+                length = new FileInfo(full).Length;
+            }
+            catch
+            {
+                return;
+            }
+
+            // par2cmdline silently skips 0-byte files; excluding them keeps the UI counts and
+            // validation aligned with what actually ends up in the recovery set.
+            if (length <= 0)
+            {
+                return;
+            }
+
+            result.Add(new SourceFileItem(full, length));
+        }
+
+        foreach (var entry in entries)
+        {
+            if (entry.IsFolder)
+            {
+                try
+                {
+                    foreach (var file in Directory.EnumerateFiles(entry.FullPath, "*", SearchOption.AllDirectories))
+                    {
+                        TryAdd(file);
+                    }
+                }
+                catch
+                {
+                    // Skip folders that became inaccessible.
+                }
+            }
+            else if (File.Exists(entry.FullPath))
+            {
+                TryAdd(entry.FullPath);
+            }
+        }
+
+        return result;
+    }
+
+    public static List<SourceFileItem> ExpandItems(IEnumerable<TargetEntry> entries, string outputFull) =>
+        ScanEntries(entries)
+            .Where(item => !IsExcludedByOutput(item.FullPath, outputFull))
+            .ToList();
+
+    public static List<string> Expand(IEnumerable<TargetEntry> entries, string outputFull) =>
+        ExpandItems(entries, outputFull).Select(item => item.FullPath).ToList();
+
+    /// <summary>True when a file is the output .par2 itself or one of its .vol*.par2 volumes.</summary>
+    public static bool IsExcludedByOutput(string fullPath, string outputFull)
+    {
+        if (string.Equals(fullPath, outputFull, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var outputDir = Path.GetDirectoryName(outputFull) ?? "";
+        var outputBase = Path.GetFileNameWithoutExtension(outputFull);
+        var dir = Path.GetDirectoryName(fullPath) ?? "";
+        if (!string.Equals(dir, outputDir, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var name = Path.GetFileName(fullPath);
+        if (!name.EndsWith(".par2", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var stem = Path.GetFileNameWithoutExtension(name);
+        return stem.StartsWith(outputBase + ".vol", StringComparison.OrdinalIgnoreCase) &&
+               VolumeSuffixRegex.IsMatch(stem);
+    }
+
+    public static string? FindCommonRoot(IReadOnlyList<string> files)
+    {
+        if (files.Count == 0)
+        {
+            return null;
+        }
+
+        var common = Path.GetDirectoryName(files[0]);
+        if (string.IsNullOrEmpty(common))
+        {
+            return null;
+        }
+
+        for (var i = 1; i < files.Count; i++)
+        {
+            var dir = Path.GetDirectoryName(files[i]);
+            if (string.IsNullOrEmpty(dir))
+            {
+                return null;
+            }
+
+            while (!IsSameOrChild(dir, common))
+            {
+                var parent = Path.GetDirectoryName(common);
+                if (string.IsNullOrEmpty(parent) || string.Equals(parent, common, StringComparison.OrdinalIgnoreCase))
+                {
+                    return null;
+                }
+
+                common = parent;
+            }
+        }
+
+        return common;
+    }
+
+    public static bool IsSameOrChild(string path, string root)
+    {
+        static string Normalize(string value) =>
+            Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
+            + Path.DirectorySeparatorChar;
+
+        return Normalize(path).StartsWith(Normalize(root), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// par2 treats any positional argument starting with '@' as a response-file list even after "--",
+    /// so relative source arguments that start with '@' are prefixed with the current directory.
+    /// </summary>
+    public static string FormatRelativeArgument(string relativePath) =>
+        relativePath.StartsWith('@') ? "." + Path.DirectorySeparatorChar + relativePath : relativePath;
+}

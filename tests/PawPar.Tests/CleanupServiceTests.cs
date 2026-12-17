@@ -130,6 +130,22 @@ public class CleanupServiceTests
     }
 
     [Fact]
+    public void FindNewRecoveryFiles_ReturnsOnlyFilesMissingFromSnapshot()
+    {
+        using var temp = new TempDirectory();
+        var main = temp.File("data.par2");
+        var vol = temp.File("data.vol00+01.par2");
+        var other = temp.File("other.par2");
+        var snapshot = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { main };
+
+        var created = CleanupService.FindNewRecoveryFiles(main, snapshot);
+
+        var only = Assert.Single(created);
+        Assert.Equal(vol, only);
+        Assert.NotEqual(other, only);
+    }
+
+    [Fact]
     public void DeleteFiles_DeletesExistingFilesAndCountsMissingAsSkipped()
     {
         using var temp = new TempDirectory();

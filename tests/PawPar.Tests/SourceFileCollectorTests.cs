@@ -1,0 +1,87 @@
+using System.IO;
+using PawPar.Models;
+using PawPar.Services;
+
+namespace PawPar.Tests;
+
+public class SourceFileCollectorTests
+{
+    [Fact]
+    public void Expand_SkipsZeroByteFilesAndExcludesOutputSet()
+    {
+        using var temp = new TempDirectory();
+        var good = temp.File("folder\\good.bin", "abc");
+        var nested = temp.File("folder\\sub\\nested.bin", "def");
+        temp.File("folder\\empty.bin", "");
+        var output = System.IO.Path.Combine(temp.Path, "folder", "data.par2");
+        var existingOutput = temp.File("folder\\data.par2", "old");
+        var existingVolume = temp.File("folder\\data.vol00+01.par2", "oldvol");
+        var similar = temp.File("folder\\data.volcano.par2", "keep");
+
+        var entries = new[]
+        {
+            new TargetEntry { FullPath = System.IO.Path.Combine(temp.Path, "folder"), IsFolder = true, SizeBytes = 6 }
+        };
+
+        var files = SourceFileCollector.Expand(entries, output);
+
+        Assert.Contains(good, files);
+        Assert.Contains(nested, files);
+        Assert.Contains(similar, files);
+        Assert.DoesNotContain(existingOutput, files);
+        Assert.DoesNotContain(existingVolume, files);
+        Assert.DoesNotContain(files, f => f.EndsWith("empty.bin", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void ScanEntries_DeduplicatesExplicitFileAndFolderEntries()
+    {
+        using var temp = new TempDirectory();
+        var file = temp.File("a.bin", "abc");
+        var entries = new[]
+        {
+            new TargetEntry { FullPath = file, SizeBytes = 3 },
+            new TargetEntry { FullPath = temp.Path, IsFolder = true, SizeBytes = 3 }
+        };
+
+        var items = SourceFileCollector.ScanEntries(entries);
+
+        var only = Assert.Single(items);
+        Assert.Equal(file, only.FullPath);
+        Assert.Equal(3, only.Length);
+    }
+
+    [Fact]
+    public void FormatRelativeArgument_EscapesLeadingAtSign()
+    {
+        Assert.Equal("." + System.IO.Path.DirectorySeparatorChar + "@data.bin", SourceFileCollector.FormatRelativeArgument("@data.bin"));
+        Assert.Equal("sub\\@data.bin", SourceFileCollector.FormatRelativeArgument("sub\\@data.bin"));
+        Assert.Equal("normal.bin", SourceFileCollector.FormatRelativeArgument("normal.bin"));
+    }
+
+    [Fact]
+    public void IsSameOrChild_RequiresDirectoryBoundary()
+    {
+        using var temp = new TempDirectory();
+        var dirA = System.IO.Path.Combine(temp.Path, "a");
+        var dirAB = System.IO.Path.Combine(temp.Path, "ab");
+        var fileInA = temp.File("a\\file.txt", "x");
+        var fileInAB = temp.File("ab\\file.txt", "x");
+
+        Assert.True(SourceFileCollector.IsSameOrChild(fileInA, dirA));
+        Assert.True(SourceFileCollector.IsSameOrChild(dirA, dirA));
+        Assert.False(SourceFileCollector.IsSameOrChild(fileInAB, dirA));
+        Assert.False(SourceFileCollector.IsSameOrChild(dirAB, dirA));
+    }
+
+    [Fact]
+    public void FindCommonRoot_ReturnsSharedDirectoryOrNullWhenEmpty()
+    {
+        using var temp = new TempDirectory();
+        var one = temp.File("root\\a\\one.bin", "x");
+        var two = temp.File("root\\b\\two.bin", "x");
+
+        Assert.Equal(System.IO.Path.Combine(temp.Path, "root"), SourceFileCollector.FindCommonRoot([one, two]));
+        Assert.Null(SourceFileCollector.FindCommonRoot([]));
+    }
+}

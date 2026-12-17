@@ -27,14 +27,12 @@
     <sys:String x:Key="L.EmptyHint">将文件或文件夹拖到这里，或点击上方按钮添加</sys:String>
     <sys:String x:Key="L.NoFiles">尚未添加文件</sys:String>
     <sys:String x:Key="L.SummaryFormat">已添加 {0} 项 · 共 {1} 个文件 · 总计 {2} · 最大文件 {3}</sys:String>
-    <sys:String x:Key="L.TypeFolder">文件夹</sys:String>
-    <sys:String x:Key="L.TypeFile">文件</sys:String>
     <sys:String x:Key="L.RecoveryOptions">恢复选项</sys:String>
     <sys:String x:Key="L.AdvancedOptions">高级选项</sys:String>
     <sys:String x:Key="L.PercentMode">按冗余率 (%)</sys:String>
     <sys:String x:Key="L.BlockMode">按恢复块数</sys:String>
     <sys:String x:Key="L.BlocksUnit">个恢复块</sys:String>
-    <sys:String x:Key="L.TipBlocksBox">直接指定要生成的恢复块数量（par2 -c）</sys:String>
+    <sys:String x:Key="L.TipBlocksBox">直接指定要生成的恢复块数量（par2 -c，范围 1–32768）</sys:String>
     <sys:String x:Key="L.OutputPar2">输出 PAR2 文件</sys:String>
     <sys:String x:Key="L.Browse">浏览…</sys:String>
     <sys:String x:Key="L.BlockSize">块大小</sys:String>
@@ -46,7 +44,7 @@
     <sys:String x:Key="L.SizingLimited">限制 (-l)</sys:String>
     <sys:String x:Key="L.TipSizing">可变：par2 默认；统一大小：-u；限制大小：-l</sys:String>
     <sys:String x:Key="L.RecoveryFiles">恢复文件数</sys:String>
-    <sys:String x:Key="L.TipRecoveryFiles">自动：按恢复块数量与包开销选择；也可手动指定 1–31 个</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">仅「统一 (-u)」方案有效：自动按恢复块数量与包开销选择，或手动指定 1–31 个；可变与限制方案由 par2 自动分卷</sys:String>
     <sys:String x:Key="L.MemoryLimit">内存上限 (MB)</sys:String>
     <sys:String x:Key="L.TipMemory">留空使用后端默认值（par2 -m）</sys:String>
     <sys:String x:Key="L.Threads">线程数</sys:String>
@@ -59,12 +57,14 @@
     <sys:String x:Key="L.VerifyCreated">校验刚创建的恢复卷</sys:String>
     <sys:String x:Key="L.CreateStart">加入队列</sys:String>
     <sys:String x:Key="L.EstimateEmpty">添加文件后在这里显示源块、恢复块与恢复数据大小预估。</sys:String>
+    <sys:String x:Key="L.EstimateNoUsableSource">预估：没有可用的非空源文件（0 字节文件会被 par2 忽略）。</sys:String>
     <sys:String x:Key="L.EstimateInvalidRedundancy">预估：请检查冗余率（1–100 的整数）。</sys:String>
-    <sys:String x:Key="L.EstimateInvalidBlocks">预估：请检查恢复块数（1–65535 的整数）。</sys:String>
+    <sys:String x:Key="L.EstimateInvalidBlocks">预估：请检查恢复块数（1–32768 的整数）。</sys:String>
     <sys:String x:Key="L.EstimateTooManyBlocks">预估：源块数 {0} 超过上限 {1}，请增大块大小或减少文件。</sys:String>
     <sys:String x:Key="L.VolumeLimited">卷大小受限 (-l)</sys:String>
     <sys:String x:Key="L.VolumeCount">恢复卷 {0} 个（约 {1} / 个）</sys:String>
     <sys:String x:Key="L.VolumeAutoCount">自动选择 {0} 个恢复卷（约 {1} / 个）</sys:String>
+    <sys:String x:Key="L.VolumeVariableCount">可变分卷 {0} 个（平均约 {1} / 个）</sys:String>
     <sys:String x:Key="L.EstimateFormat">源块约 {0} 个（{1}）· 恢复块约 {2} 个 · 恢复数据约 {3} · {4} · {5}</sys:String>
     <sys:String x:Key="L.EfficiencyEstimate">效率约 {0:0.#}%（按包开销估算）</sys:String>
 
@@ -107,6 +107,8 @@
     <sys:String x:Key="L.QDetailEfficiency">实际效率 {0:0.#}%</sys:String>
     <sys:String x:Key="L.QDetailRepairDone">文件已恢复</sys:String>
     <sys:String x:Key="L.QDetailExitCode">退出码 {0}</sys:String>
+    <sys:String x:Key="L.QDetailOutputExists">输出文件已存在，par2 不会覆盖已有恢复卷</sys:String>
+    <sys:String x:Key="L.QDetailSourceMissing">源文件不存在或已变为空文件：{0}</sys:String>
 
     <!-- Status bar / log -->
     <sys:String x:Key="L.StatusReady">就绪</sys:String>
@@ -131,7 +133,7 @@
     <sys:String x:Key="L.DefaultRedundancy">默认冗余率 (%)</sys:String>
     <sys:String x:Key="L.DefaultBlockSize">默认块大小</sys:String>
     <sys:String x:Key="L.DefaultRecoveryFiles">默认恢复文件数</sys:String>
-    <sys:String x:Key="L.DefaultRecoveryFilesTip">自动（推荐）：按恢复块数量与包开销选择；也可固定为 1–31 个。</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFilesTip">仅「统一 (-u)」方案使用：自动（推荐）按恢复块数量与包开销选择；也可固定为 1–31 个。</sys:String>
     <sys:String x:Key="L.SectionCleanup">修复后清理</sys:String>
     <sys:String x:Key="L.CleanupHint">仅在修复成功后执行。默认全部关闭，避免误删文件；开启「移至回收站」后可在回收站中找回。</sys:String>
     <sys:String x:Key="L.CleanupBackups">删除 .1 备份文件</sys:String>
@@ -214,14 +216,16 @@
     <sys:String x:Key="L.VerifyQueuedBanner">已加入 {0} 个校验任务（共 {1} 个等待任务，请到「队列」页点击开始）</sys:String>
     <sys:String x:Key="L.WarnSelectFilesFirst">请先添加要保护的文件或文件夹。</sys:String>
     <sys:String x:Key="L.WarnEnterRedundancy">冗余率请输入 1–100 的整数。</sys:String>
-    <sys:String x:Key="L.WarnEnterBlocks">恢复块数请输入 1–65535 的整数。</sys:String>
+    <sys:String x:Key="L.WarnEnterBlocks">恢复块数请输入 1–32768 的整数。</sys:String>
     <sys:String x:Key="L.WarnEnterRecoveryFiles">恢复文件数请选择自动，或 1–31 的整数。</sys:String>
     <sys:String x:Key="L.WarnTooManySourceBlocks">源块总数超过 PAR2 上限（{0}），请选择更大的块大小或减少文件。</sys:String>
     <sys:String x:Key="L.WarnEnterOutput">请指定输出 PAR2 文件路径。</sys:String>
     <sys:String x:Key="L.ErrInvalidOutput">输出路径无效：</sys:String>
     <sys:String x:Key="L.ErrInvalidOutputPath">输出路径无效。</sys:String>
     <sys:String x:Key="L.ErrCreateOutputDir">无法创建输出目录：</sys:String>
-    <sys:String x:Key="L.WarnNoUsableSource">没有可用的源文件（输出文件本身和同名的已有恢复卷不会被当作源文件）。</sys:String>
+    <sys:String x:Key="L.ErrOutputExists">输出文件已存在，par2 不会覆盖已有 .par2 恢复卷，请更换文件名或先删除旧恢复卷：</sys:String>
+    <sys:String x:Key="L.WarnOutputQueued">队列中已有输出到同一路径的创建任务：</sys:String>
+    <sys:String x:Key="L.WarnNoUsableSource">没有可用的源文件（0 字节文件会被 par2 忽略；输出文件本身和同名的已有恢复卷也不会被当作源文件）。</sys:String>
     <sys:String x:Key="L.ErrInvalidBaseDir">基准目录无效：</sys:String>
     <sys:String x:Key="L.ErrBaseDirNotExist">基准目录不存在：</sys:String>
     <sys:String x:Key="L.WarnFilesOutsideBase">所选文件必须位于基准目录中：</sys:String>
@@ -247,6 +251,7 @@
     <sys:String x:Key="L.CleanupDoneRecycled">已清理 {0} 个文件（已移至回收站）</sys:String>
     <sys:String x:Key="L.CleanupDoneFailed">已清理 {0} 个文件，{1} 个未能删除</sys:String>
     <sys:String x:Key="L.CleanupDoneRecycledFailed">已清理 {0} 个文件（已移至回收站），{1} 个未能删除</sys:String>
+    <sys:String x:Key="L.CleanupDeferred">恢复卷将在复验后清理</sys:String>
     <sys:String x:Key="L.ConfirmExitTitle">还有等待任务</sys:String>
     <sys:String x:Key="L.ConfirmExitPending">队列中还有 {0} 个等待任务，退出后不会保留。仍要退出吗？</sys:String>
 </ResourceDictionary>

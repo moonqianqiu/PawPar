@@ -47,6 +47,13 @@ public sealed class QueueTask : INotifyPropertyChanged
     public VerifyReport? Report { get; set; }
     public int? ExitCode { get; set; }
 
+    /// <summary>
+    /// For a follow-up verify task created after a repair with recovery-volume cleanup enabled:
+    /// the .par2 set to delete once this verify finishes (deleting it earlier would break verification).
+    /// </summary>
+    public string PendingVolumeCleanupPar2Path { get; set; } = "";
+    public bool PendingVolumeCleanupUseRecycleBin { get; set; }
+
     public QueueTaskState State => _state;
 
     public string StateKind => _state.ToString();

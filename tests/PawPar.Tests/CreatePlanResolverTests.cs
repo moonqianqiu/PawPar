@@ -99,4 +99,101 @@ public class CreatePlanResolverTests
         var efficiency = CreatePlanResolver.EstimateEfficiency(100L * 1024 * 1024, 1024, 100, 102400, 3, 2);
         Assert.InRange(efficiency, 0.01, 100);
     }
+
+    [Theory]
+    [InlineData(1, 10, 1)]
+    [InlineData(2, 10, 1)]
+    [InlineData(4, 10, 1)]
+    [InlineData(5, 10, 1)]
+    [InlineData(15, 10, 2)]
+    [InlineData(25, 10, 3)]
+    [InlineData(5, 50, 3)]
+    [InlineData(1, 100, 1)]
+    [InlineData(3, 33, 1)]
+    [InlineData(7, 7, 1)]
+    public void ComputeRedundancyRecoveryBlocks_MatchesPar2Rounding(int sourceBlocks, int redundancy, int expected)
+    {
+        Assert.Equal(expected, CreatePlanResolver.ComputeRedundancyRecoveryBlocks(sourceBlocks, redundancy));
+    }
+
+    [Fact]
+    public void ComputeRedundancyRecoveryBlocks_ReturnsZeroWithoutSourceBlocks()
+    {
+        Assert.Equal(0, CreatePlanResolver.ComputeRedundancyRecoveryBlocks(0, 10));
+        Assert.Equal(0, CreatePlanResolver.ComputeRedundancyRecoveryBlocks(10, 0));
+    }
+
+    [Fact]
+    public void RecoveryBlockCount_AllowsPar2LimitOf32768Only()
+    {
+        Assert.Equal(32768, CreatePlanResolver.MaxRecoveryBlocks);
+        Assert.True(CreatePlanResolver.IsValidRecoveryBlockCount(1));
+        Assert.True(CreatePlanResolver.IsValidRecoveryBlockCount(32768));
+        Assert.False(CreatePlanResolver.IsValidRecoveryBlockCount(32769));
+        Assert.False(CreatePlanResolver.IsValidRecoveryBlockCount(0));
+        Assert.False(CreatePlanResolver.IsValidRecoveryBlockCount(-1));
+    }
+
+    [Fact]
+    public void GetVariableVolumeBlocks_MatchesPar2DefaultVariableScheme()
+    {
+        Assert.Equal([1], CreatePlanResolver.GetVariableVolumeBlocks(1));
+        Assert.Equal([1, 1], CreatePlanResolver.GetVariableVolumeBlocks(2));
+        Assert.Equal([1, 2], CreatePlanResolver.GetVariableVolumeBlocks(3));
+        Assert.Equal([1, 2, 4, 8, 15], CreatePlanResolver.GetVariableVolumeBlocks(30));
+        Assert.Equal([1, 2, 4, 8, 16, 9], CreatePlanResolver.GetVariableVolumeBlocks(40));
+        Assert.Equal(40, CreatePlanResolver.GetVariableVolumeBlocks(40).Sum());
+    }
+
+    [Fact]
+    public void GetUniformVolumeBlocks_SplitsEvenly()
+    {
+        Assert.Equal([14, 13, 13], CreatePlanResolver.GetUniformVolumeBlocks(40, 3));
+        Assert.Equal([1, 1, 1, 1, 1], CreatePlanResolver.GetUniformVolumeBlocks(5, 10));
+    }
+
+    [Theory]
+    [InlineData(5, 10, new[] { 1, 2, 2 })]
+    [InlineData(15, 10, new[] { 1, 2, 4, 8 })]
+    [InlineData(20, 10, new[] { 1, 2, 4, 3, 10 })]
+    [InlineData(25, 10, new[] { 1, 2, 4, 8, 10 })]
+    [InlineData(30, 10, new[] { 1, 2, 4, 3, 10, 10 })]
+    [InlineData(40, 10, new[] { 1, 2, 4, 3, 10, 10, 10 })]
+    public void GetLimitedVolumeBlocks_MatchesPar2LimitedScheme(int blocks, int largest, int[] expected)
+    {
+        Assert.Equal(expected, CreatePlanResolver.GetLimitedVolumeBlocks(blocks, largest));
+        Assert.Equal(blocks, expected.Sum());
+    }
+
+    [Fact]
+    public void GetLimitedVolumeBlocks_CapsVolumesAtLargestSourceFile()
+    {
+        var blocks = CreatePlanResolver.GetLimitedVolumeBlocks(40, 4);
+
+        Assert.Equal(12, blocks.Length);
+        Assert.Equal([1, 2, 1], blocks[..3]);
+        Assert.All(blocks[3..], b => Assert.Equal(4, b));
+        Assert.Equal(40, blocks.Sum());
+        Assert.Equal(12, CreatePlanResolver.GetLimitedRecoveryFileCount(40, 4));
+        Assert.Equal(6, CreatePlanResolver.GetLimitedRecoveryFileCount(30, 10));
+    }
+
+    [Fact]
+    public void EstimateEfficiencyWithVolumes_UsesActualLimitedLayout()
+    {
+        const long totalSource = 400L * 4096;
+        const long sourceBlocks = 400;
+        const double recoveryBlocks = 40;
+        const long blockSize = 4096;
+        const int fileCount = 100;
+
+        var even = CreatePlanResolver.EstimateEfficiency(totalSource, sourceBlocks, recoveryBlocks, blockSize, fileCount, 6);
+        var limited = CreatePlanResolver.EstimateEfficiencyWithVolumes(
+            totalSource, sourceBlocks, recoveryBlocks, blockSize, fileCount,
+            CreatePlanResolver.GetLimitedVolumeBlocks(40, 4));
+
+        Assert.InRange(even, 20, 23);
+        Assert.InRange(limited, 13, 15.5);
+        Assert.True(limited < even - 3);
+    }
 }

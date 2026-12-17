@@ -1,5 +1,4 @@
 using System.IO;
-using PawPar.Services;
 
 namespace PawPar.Models;
 
@@ -25,16 +24,7 @@ public sealed class TargetEntry
 
     public string Icon => IsFolder ? "\uE8B7" : "\uE8A5";
 
-    public string TypeText => IsFolder ? Loc.T("L.TypeFolder") : Loc.T("L.TypeFile");
-
-    public string SizeText
-    {
-        get
-        {
-            var size = FormatSize(SizeBytes);
-            return IsFolder ? size : size;
-        }
-    }
+    public string SizeText => FormatSize(SizeBytes);
 
     public string Location => Path.GetDirectoryName(FullPath) ?? "";
 

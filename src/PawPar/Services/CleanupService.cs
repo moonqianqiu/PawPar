@@ -145,6 +145,12 @@ public static class CleanupService
         return result;
     }
 
+    /// <summary>Returns recovery-set files that exist now but were not part of the snapshot.</summary>
+    public static List<string> FindNewRecoveryFiles(string par2Path, IReadOnlySet<string> existingFiles) =>
+        FindRecoveryVolumes(par2Path)
+            .Where(file => !existingFiles.Contains(file))
+            .ToList();
+
     public static (int Deleted, int Failed) DeleteFiles(IEnumerable<string> paths, bool useRecycleBin)
     {
         var deleted = 0;

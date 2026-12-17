@@ -27,14 +27,12 @@
     <sys:String x:Key="L.EmptyHint">Drag files or folders here, or use the buttons above</sys:String>
     <sys:String x:Key="L.NoFiles">No files added yet</sys:String>
     <sys:String x:Key="L.SummaryFormat">{0} item(s) · {1} file(s) · {2} total · largest {3}</sys:String>
-    <sys:String x:Key="L.TypeFolder">Folder</sys:String>
-    <sys:String x:Key="L.TypeFile">File</sys:String>
     <sys:String x:Key="L.RecoveryOptions">Recovery options</sys:String>
     <sys:String x:Key="L.AdvancedOptions">Advanced options</sys:String>
     <sys:String x:Key="L.PercentMode">By redundancy (%)</sys:String>
     <sys:String x:Key="L.BlockMode">By recovery blocks</sys:String>
     <sys:String x:Key="L.BlocksUnit">recovery blocks</sys:String>
-    <sys:String x:Key="L.TipBlocksBox">Specify the number of recovery blocks to create (par2 -c)</sys:String>
+    <sys:String x:Key="L.TipBlocksBox">Specify the number of recovery blocks to create (par2 -c, 1–32768)</sys:String>
     <sys:String x:Key="L.OutputPar2">Output PAR2 file</sys:String>
     <sys:String x:Key="L.Browse">Browse…</sys:String>
     <sys:String x:Key="L.BlockSize">Block size</sys:String>
@@ -46,7 +44,7 @@
     <sys:String x:Key="L.SizingLimited">Limited (-l)</sys:String>
     <sys:String x:Key="L.TipSizing">Variable: par2 default; Uniform: -u; Limited: -l</sys:String>
     <sys:String x:Key="L.RecoveryFiles">Recovery files</sys:String>
-    <sys:String x:Key="L.TipRecoveryFiles">Auto: choose by recovery block count and packet overhead; or pin 1–31</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">Only used by the Uniform (-u) scheme: auto picks by recovery block count and packet overhead, or pin 1–31; Variable and Limited let par2 split volumes automatically</sys:String>
     <sys:String x:Key="L.MemoryLimit">Memory limit (MB)</sys:String>
     <sys:String x:Key="L.TipMemory">Leave blank for backend default (par2 -m)</sys:String>
     <sys:String x:Key="L.Threads">Threads</sys:String>
@@ -59,12 +57,14 @@
     <sys:String x:Key="L.VerifyCreated">Verify created set</sys:String>
     <sys:String x:Key="L.CreateStart">Add to queue</sys:String>
     <sys:String x:Key="L.EstimateEmpty">Add files to see source block, recovery block, and size estimates.</sys:String>
+    <sys:String x:Key="L.EstimateNoUsableSource">Estimate: no usable non-empty source files (par2 ignores 0-byte files).</sys:String>
     <sys:String x:Key="L.EstimateInvalidRedundancy">Estimate: enter a redundancy between 1 and 100.</sys:String>
-    <sys:String x:Key="L.EstimateInvalidBlocks">Estimate: enter a recovery block count between 1 and 65535.</sys:String>
+    <sys:String x:Key="L.EstimateInvalidBlocks">Estimate: enter a recovery block count between 1 and 32768.</sys:String>
     <sys:String x:Key="L.EstimateTooManyBlocks">Estimate: {0} source blocks exceed the limit of {1}; increase block size or use fewer files.</sys:String>
     <sys:String x:Key="L.VolumeLimited">limited size (-l)</sys:String>
     <sys:String x:Key="L.VolumeCount">{0} recovery file(s) (~{1} each)</sys:String>
     <sys:String x:Key="L.VolumeAutoCount">auto: {0} recovery file(s) (~{1} each)</sys:String>
+    <sys:String x:Key="L.VolumeVariableCount">variable: {0} recovery file(s) (~{1} each on average)</sys:String>
     <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks · ~{3} recovery data · {4} · {5}</sys:String>
     <sys:String x:Key="L.EfficiencyEstimate">efficiency ~{0:0.#}% (est. packet overhead)</sys:String>
 
@@ -107,6 +107,8 @@
     <sys:String x:Key="L.QDetailEfficiency">Actual efficiency {0:0.#}%</sys:String>
     <sys:String x:Key="L.QDetailRepairDone">Files restored</sys:String>
     <sys:String x:Key="L.QDetailExitCode">Exit code {0}</sys:String>
+    <sys:String x:Key="L.QDetailOutputExists">Output file already exists; par2 will not overwrite an existing set</sys:String>
+    <sys:String x:Key="L.QDetailSourceMissing">Source file is missing or now empty: {0}</sys:String>
 
     <!-- Status bar / log -->
     <sys:String x:Key="L.StatusReady">Ready</sys:String>
@@ -131,7 +133,7 @@
     <sys:String x:Key="L.DefaultRedundancy">Default redundancy (%)</sys:String>
     <sys:String x:Key="L.DefaultBlockSize">Default block size</sys:String>
     <sys:String x:Key="L.DefaultRecoveryFiles">Default recovery files</sys:String>
-    <sys:String x:Key="L.DefaultRecoveryFilesTip">Auto (recommended): choose by recovery block count and packet overhead; or pin 1–31.</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFilesTip">Only used by the Uniform (-u) scheme: auto (recommended) picks by recovery block count and packet overhead, or pin 1–31 files.</sys:String>
     <sys:String x:Key="L.SectionCleanup">Post-repair cleanup</sys:String>
     <sys:String x:Key="L.CleanupHint">Runs only after a successful repair. All options are off by default. Enable "Move to Recycle Bin" to make deleted files recoverable.</sys:String>
     <sys:String x:Key="L.CleanupBackups">Delete .1 backup files</sys:String>
@@ -214,14 +216,16 @@
     <sys:String x:Key="L.VerifyQueuedBanner">Added {0} verify task(s) ({1} pending — start them on the Queue page)</sys:String>
     <sys:String x:Key="L.WarnSelectFilesFirst">Add files or folders to protect first.</sys:String>
     <sys:String x:Key="L.WarnEnterRedundancy">Enter a redundancy between 1 and 100.</sys:String>
-    <sys:String x:Key="L.WarnEnterBlocks">Enter a recovery block count between 1 and 65535.</sys:String>
+    <sys:String x:Key="L.WarnEnterBlocks">Enter a recovery block count between 1 and 32768.</sys:String>
     <sys:String x:Key="L.WarnEnterRecoveryFiles">Choose Auto for recovery files, or a value between 1 and 31.</sys:String>
     <sys:String x:Key="L.WarnTooManySourceBlocks">The source block count exceeds the PAR2 limit ({0}). Choose a larger block size or fewer files.</sys:String>
     <sys:String x:Key="L.WarnEnterOutput">Specify the output PAR2 file path.</sys:String>
     <sys:String x:Key="L.ErrInvalidOutput">Invalid output path: </sys:String>
     <sys:String x:Key="L.ErrInvalidOutputPath">Invalid output path.</sys:String>
     <sys:String x:Key="L.ErrCreateOutputDir">Cannot create output directory: </sys:String>
-    <sys:String x:Key="L.WarnNoUsableSource">No usable source files (the output file itself and existing volumes with the same name are excluded).</sys:String>
+    <sys:String x:Key="L.ErrOutputExists">Output file already exists; par2 will not overwrite an existing .par2 set. Choose another name or delete the old set first: </sys:String>
+    <sys:String x:Key="L.WarnOutputQueued">The queue already has a create task for the same output path: </sys:String>
+    <sys:String x:Key="L.WarnNoUsableSource">No usable source files (0-byte files are ignored by par2; the output file itself and existing volumes with the same name are also excluded).</sys:String>
     <sys:String x:Key="L.ErrInvalidBaseDir">Invalid base directory: </sys:String>
     <sys:String x:Key="L.ErrBaseDirNotExist">Base directory does not exist: </sys:String>
     <sys:String x:Key="L.WarnFilesOutsideBase">Selected files must be inside the base directory: </sys:String>
@@ -247,6 +251,7 @@
     <sys:String x:Key="L.CleanupDoneRecycled">Cleaned up {0} file(s) (moved to Recycle Bin)</sys:String>
     <sys:String x:Key="L.CleanupDoneFailed">Cleaned up {0} file(s), {1} failed</sys:String>
     <sys:String x:Key="L.CleanupDoneRecycledFailed">Cleaned up {0} file(s) (moved to Recycle Bin), {1} failed</sys:String>
+    <sys:String x:Key="L.CleanupDeferred">Recovery files will be cleaned up after re-verify</sys:String>
     <sys:String x:Key="L.ConfirmExitTitle">Waiting tasks remain</sys:String>
     <sys:String x:Key="L.ConfirmExitPending">There are {0} waiting task(s) left in the queue. They will not be kept after exit. Exit anyway?</sys:String>
 </ResourceDictionary>

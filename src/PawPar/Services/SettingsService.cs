@@ -104,16 +104,32 @@ public static class SettingsService
 
     public static void Save(AppSettings settings)
     {
+        string? tempPath = null;
         try
         {
             var directory = SettingsDirectory;
             Directory.CreateDirectory(directory);
             settings.SettingsVersion = AppSettings.CurrentVersion;
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, Options));
+            var path = SettingsPath;
+            tempPath = path + ".tmp";
+            File.WriteAllText(tempPath, JsonSerializer.Serialize(settings, Options));
+            File.Move(tempPath, path, overwrite: true);
+            tempPath = null;
         }
         catch
         {
-            // Saving settings is best-effort.
+            // Saving settings is best-effort; keep the previous settings file intact.
+            if (tempPath is not null)
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch
+                {
+                    // Ignore cleanup failures.
+                }
+            }
         }
     }
 }

@@ -24,6 +24,10 @@ public sealed class Par2RunResult
     public bool Canceled { get; init; }
     public string Log { get; init; } = "";
     public string? Error { get; init; }
+
+    /// <summary>Set when a local preflight check rejected the request before starting par2.</summary>
+    public string? PreflightKey { get; init; }
+    public object?[] PreflightArgs { get; init; } = Array.Empty<object?>();
 }
 
 public sealed class Par2Runner

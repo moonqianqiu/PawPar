@@ -6,9 +6,93 @@ namespace PawPar.Services;
 public static class CreatePlanResolver
 {
     public const int MaxSourceBlocks = 32768;
+    public const int MaxRecoveryBlocks = 32768;
     public const int MaxAutoRecoveryFiles = 4;
     public const int MinBlocksPerAutoVolume = 8;
     public const double MaxAutoVolumeEfficiencyLoss = 3.0;
+
+    public static int ComputeRedundancyRecoveryBlocks(int sourceBlocks, int redundancy)
+    {
+        if (sourceBlocks <= 0 || redundancy <= 0)
+        {
+            return 0;
+        }
+
+        // par2cmdline uses round-half-up: (sourceBlocks * redundancy + 50) / 100, minimum 1.
+        return (int)Math.Max(1, ((long)sourceBlocks * redundancy + 50) / 100);
+    }
+
+    public static bool IsValidRecoveryBlockCount(int blocks) =>
+        blocks is >= 1 and <= MaxRecoveryBlocks;
+
+    /// <summary>Recovery blocks per volume for par2's default variable scheme (no -n).</summary>
+    public static int[] GetVariableVolumeBlocks(int recoveryBlocks)
+    {
+        var blocks = Math.Max(1, recoveryBlocks);
+        var count = (int)Math.Floor(Math.Log2(blocks)) + 1;
+        var result = new int[count];
+        var remaining = blocks;
+        for (var i = 0; i < count; i++)
+        {
+            var size = Math.Min(1 << i, remaining);
+            result[i] = size;
+            remaining -= size;
+        }
+
+        return result;
+    }
+
+    /// <summary>Recovery blocks per volume when par2 receives an explicit file count (-n / -u).</summary>
+    public static int[] GetUniformVolumeBlocks(int recoveryBlocks, int recoveryFileCount)
+    {
+        var blocks = Math.Max(1, recoveryBlocks);
+        var count = Math.Min(blocks, Math.Max(1, recoveryFileCount));
+        var baseBlocks = blocks / count;
+        var remainder = blocks % count;
+        var result = new int[count];
+        for (var i = 0; i < count; i++)
+        {
+            result[i] = baseBlocks + (i < remainder ? 1 : 0);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Recovery blocks per volume for par2's limited scheme (-l): full volumes of the largest source
+    /// file size are allocated from the top, and the remaining blocks use the exponential scheme below.
+    /// </summary>
+    public static int[] GetLimitedVolumeBlocks(int recoveryBlocks, int largestSourceBlocks)
+    {
+        var blocks = Math.Max(1, recoveryBlocks);
+        var largest = Math.Max(1, largestSourceBlocks);
+
+        var fullVolumes = 0;
+        if (blocks / largest >= 2)
+        {
+            fullVolumes = blocks / largest - 1;
+        }
+
+        var remaining = blocks - fullVolumes * largest;
+        var bottomCount = (int)Math.Floor(Math.Log2(remaining)) + 1;
+        var result = new List<int>(bottomCount + fullVolumes);
+        for (var i = 0; i < bottomCount; i++)
+        {
+            var size = Math.Min(1 << i, remaining);
+            result.Add(size);
+            remaining -= size;
+        }
+
+        for (var i = 0; i < fullVolumes; i++)
+        {
+            result.Add(largest);
+        }
+
+        return result.ToArray();
+    }
+
+    public static int GetLimitedRecoveryFileCount(int recoveryBlocks, int largestSourceBlocks) =>
+        GetLimitedVolumeBlocks(recoveryBlocks, largestSourceBlocks).Length;
 
     public static long CountSourceBlocks(IReadOnlyList<long> fileSizes, long blockSize)
     {
@@ -158,16 +242,47 @@ public static class CreatePlanResolver
         var criticalBytes = mainPacketBytes + fileDescriptionBytes + sliceChecksumBytes;
         var mainIndexBytes = criticalBytes + creatorBytes;
 
-        // par2cmdline evenly splits recovery blocks across volumes, then stores each critical packet
-        // floor(log2(blocksInVolume)) + 1 times in that volume.
-        var volumeCount = Math.Max(1, recoveryFileCount);
+        // par2cmdline stores each critical packet floor(log2(blocksInVolume)) + 1 times in that volume.
         var recoveryBlockInt = Math.Max(1, (int)Math.Round(recoveryBlocks));
-        var baseBlocks = recoveryBlockInt / volumeCount;
-        var remainder = recoveryBlockInt % volumeCount;
-        var volumeIndexBytes = creatorBytes * volumeCount;
-        for (var i = 0; i < volumeCount; i++)
+        var volumeBlocks = GetUniformVolumeBlocks(recoveryBlockInt, recoveryFileCount);
+        return EstimateEfficiencyWithVolumes(
+            totalSourceBytes, sourceBlocks, recoveryBlocks, blockSize, fileCount, volumeBlocks);
+    }
+
+    /// <summary>
+    /// Efficiency estimate using an explicit per-volume recovery block layout, so variable (-n omitted)
+    /// and limited (-l) volume schemes are modeled with par2cmdline's actual distribution.
+    /// </summary>
+    public static double EstimateEfficiencyWithVolumes(
+        long totalSourceBytes,
+        long sourceBlocks,
+        double recoveryBlocks,
+        long blockSize,
+        int fileCount,
+        IReadOnlyList<int> volumeBlockCounts)
+    {
+        if (totalSourceBytes <= 0 || sourceBlocks <= 0 || recoveryBlocks <= 0 || blockSize <= 0)
         {
-            var blocksInVolume = baseBlocks + (i < remainder ? 1 : 0);
+            return 0;
+        }
+
+        // Effective recoverable data uses actual source bytes per block, accounting for block padding.
+        var effectiveRecoverableBytes = recoveryBlocks * totalSourceBytes / sourceBlocks;
+
+        // Approximate PAR2 packet overhead: file description, slice checksums, main packet, creator,
+        // recovery slice headers (64 + 4 bytes), and the critical packets bundled in each recovery volume.
+        var files = Math.Max(1, fileCount);
+        var fileDescriptionBytes = 128.0 * files;
+        var sliceChecksumBytes = 80.0 * files + sourceBlocks * 20.0;
+        var mainPacketBytes = 76.0 + 16.0 * files;
+        var creatorBytes = 108.0;
+        var criticalBytes = mainPacketBytes + fileDescriptionBytes + sliceChecksumBytes;
+        var mainIndexBytes = criticalBytes + creatorBytes;
+
+        var volumeCount = Math.Max(1, volumeBlockCounts.Count);
+        var volumeIndexBytes = creatorBytes * volumeCount;
+        foreach (var blocksInVolume in volumeBlockCounts)
+        {
             if (blocksInVolume <= 0)
             {
                 continue;

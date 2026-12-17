@@ -182,12 +182,16 @@ function Wait-Until([scriptblock]$cond, [int]$seconds = 25) {
     }
     return 'timeout'
 }
-function Corrupt-Data {
-    $b = [System.IO.File]::ReadAllBytes($data)
+function Corrupt-File([string]$path) {
+    $b = [System.IO.File]::ReadAllBytes($path)
     for ($k = 0; $k -lt 500; $k++) {
         $b[($k * 7) % $b.Length] = $b[($k * 7) % $b.Length] -bxor 0x5A
     }
-    [System.IO.File]::WriteAllBytes($data, $b)
+    [System.IO.File]::WriteAllBytes($path, $b)
+}
+function Corrupt-Data { Corrupt-File $data }
+function Has-Text([string]$pattern) {
+    return @((Texts-Of $script:root) | Where-Object { $_ -match $pattern }).Count -gt 0
 }
 function Same-Hash { return ((Get-FileHash -LiteralPath $data -Algorithm SHA256).Hash -eq $origHash) }
 function Read-Settings { return Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json }
@@ -352,6 +356,89 @@ try {
     Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 500
     Assert-True (Get-Check 'VerifyAutoRepairCheck') 'auto-repair restored on after restart'
     Assert-True (Get-Check 'VerifyAfterRepairCheck') 'auto re-verify restored on after restart'
+    $script:p.CloseMainWindow() | Out-Null
+    $script:p.WaitForExit(5000) | Out-Null
+    $script:p = $null
+
+    Write-Host 'P7: variable recovery volume layout by default'
+    $vdata = Join-Path $dir 'vdata.bin'
+    [System.IO.File]::WriteAllBytes($vdata, $bytes)
+    $vpar2 = Join-Path $dir 'vdata.par2'
+    $script:p = Start-Process -FilePath $Exe -ArgumentList @('"' + $vdata + '"') -PassThru
+    for ($i = 0; $i -lt 40; $i++) {
+        Start-Sleep -Milliseconds 250
+        $script:p.Refresh()
+        if ($script:p.HasExited) { throw "PawPar.exe exited during P7 startup (code $($script:p.ExitCode))" }
+        if ($script:p.MainWindowHandle -ne [IntPtr]::Zero) { break }
+    }
+    Start-Sleep -Milliseconds 900
+    $script:root = [System.Windows.Automation.AutomationElement]::FromHandle($script:p.MainWindowHandle)
+    Invoke-El (Find-Id 'CreateRunButton')
+    $r = Wait-Until { (Test-Path -LiteralPath $vpar2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
+    Assert-True ($r -eq 'ok') 'variable-mode create run-now completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    $vols = @(Get-ChildItem -LiteralPath $dir -Filter 'vdata.vol*.par2' | Sort-Object Name | ForEach-Object { $_.Name })
+    Assert-True ($vols.Count -eq 5) 'variable mode creates 5 recovery volumes for 21 blocks' "got=$($vols -join ',')"
+    Assert-True ($vols -contains 'vdata.vol00+1.par2' -and $vols -contains 'vdata.vol15+6.par2') 'variable volume sizes follow 1,2,4,8,6 layout' "got=$($vols -join ',')"
+
+    Write-Host 'P8: existing output path is rejected before running'
+    Select-El (Find-Id 'CreateNav'); Start-Sleep -Milliseconds 400
+    Invoke-El (Find-Id 'CreateRunButton')
+    $r = Wait-Until { Has-Text '输出文件已存在' } 8
+    Assert-True ($r -eq 'ok') 'existing output shows warning banner' "wait=$r texts=$((Texts-Of $script:root) -join ' | ')"
+    Start-Sleep -Milliseconds 500
+    Select-El (Find-Id 'QueueNav'); Start-Sleep -Milliseconds 400
+    Assert-True ((Count-Rows '已完成.*创建') -eq 1) 'rejected create does not add a queue row'
+    Assert-True ((Count-Rows '等待中.*创建') -eq 0) 'rejected create does not leave a waiting row'
+    Stop-App
+
+    Write-Host 'P9: preflight catches a source file deleted after enqueue'
+    $qdata = Join-Path $dir 'qdata.bin'
+    $qbytes = New-Object byte[] 65536
+    (New-Object System.Random 11).NextBytes($qbytes)
+    [System.IO.File]::WriteAllBytes($qdata, $qbytes)
+    Start-App @('"' + $qdata + '"')
+    Invoke-El (Find-Id 'CreateQueueButton')
+    Select-El (Find-Id 'QueueNav')
+    $r = Wait-Until { (Count-Rows '等待中.*创建') -eq 1 } 10
+    Assert-True ($r -eq 'ok') 'queued create task waits before start' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Remove-Item -LiteralPath $qdata -Force
+    Invoke-El (Find-Id 'StartQueueButton')
+    $r = Wait-Until { (Count-Rows '失败.*创建') -ge 1 } 15
+    Assert-True ($r -eq 'ok') 'create task fails when source is missing' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Assert-True ((Count-Rows '源文件不存在或已变为空文件') -ge 1) 'missing source detail is shown'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'qdata.par2'))) 'no par2 output produced for missing source'
+    Stop-App
+
+    Write-Host 'P10: recovery volume cleanup waits for auto re-verify'
+    $cdata = Join-Path $dir 'cdata.bin'
+    $cbytes = New-Object byte[] 262144
+    (New-Object System.Random 13).NextBytes($cbytes)
+    [System.IO.File]::WriteAllBytes($cdata, $cbytes)
+    $corigHash = (Get-FileHash -LiteralPath $cdata -Algorithm SHA256).Hash
+    $cpar2 = Join-Path $dir 'cdata.par2'
+    Start-App @('"' + $cdata + '"')
+    Select-El (Find-Id 'SettingsNav'); Start-Sleep -Milliseconds 400
+    Set-Check 'CleanupVolumesCheck' $true
+    Set-Check 'CleanupRecycleCheck' $false
+    Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 400
+    Set-Check 'VerifyAutoRepairCheck' $true
+    Set-Check 'VerifyAfterRepairCheck' $true
+    Select-El (Find-Id 'CreateNav'); Start-Sleep -Milliseconds 400
+    Invoke-El (Find-Id 'CreateRunButton')
+    $r = Wait-Until { (Test-Path -LiteralPath $cpar2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
+    Assert-True ($r -eq 'ok') 'cleanup fixture created' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    $cvols = @(Get-ChildItem -LiteralPath $dir -Filter 'cdata.vol*.par2')
+    Assert-True ($cvols.Count -ge 1) 'cleanup fixture has recovery volumes'
+    Corrupt-File $cdata
+    Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 400
+    Add-Par2ViaDialog $cpar2
+    Invoke-El (Find-Id 'VerifyRunButton')
+    $r = Wait-Until { (-not (Test-Path -LiteralPath $cpar2)) -and ((Count-Rows '完好.*校验') -ge 1) -and ((Count-Rows '已修复.*修复') -ge 1) -and ((Get-FileHash -LiteralPath $cdata -Algorithm SHA256).Hash -eq $corigHash) } 35
+    Assert-True ($r -eq 'ok') 'repair -> re-verify -> deferred volume cleanup completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Assert-True ((Get-FileHash -LiteralPath $cdata -Algorithm SHA256).Hash -eq $corigHash) 'cleanup fixture restored'
+    Assert-True (-not (Test-Path -LiteralPath $cpar2)) 'main par2 removed after re-verify'
+    Assert-True (@(Get-ChildItem -LiteralPath $dir -Filter 'cdata.vol*.par2').Count -eq 0) 'recovery volumes removed after re-verify'
+    Assert-True ((Count-Rows '恢复卷将在复验后清理') -ge 1) 'repair row notes deferred cleanup'
 } catch {
     $script:failures++
     Write-Host "  [FAIL] unexpected error: $($_.Exception.Message)"

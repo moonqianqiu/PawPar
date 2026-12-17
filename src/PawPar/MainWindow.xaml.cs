@@ -48,6 +48,13 @@ public partial class MainWindow : Window
     private int _mode;
     private string _lastPar2Path = "";
     private string _backendVersion = "";
+    private int _uniformRecoveryIndex;
+    private bool _syncingRecoveryFiles;
+    private int _entriesVersion;
+    private int _scannedEntriesVersion = -1;
+    private List<SourceFileItem> _scannedSources = new();
+
+    private bool IsBusy => _running || _queueLoopActive;
 
     public MainWindow(AppSettings settings, string[]? initialPaths = null)
     {
@@ -58,6 +65,7 @@ public partial class MainWindow : Window
         FileListView.ItemsSource = _entries;
         VerifyTargetListView.ItemsSource = _verifyTargets;
         QueueListView.ItemsSource = _queue;
+        _entries.CollectionChanged += (_, _) => _entriesVersion++;
 
         ThemeCombo.SelectedIndex = ThemeManager.Current switch
         {
@@ -78,7 +86,8 @@ public partial class MainWindow : Window
         RedundancyBox.Text = initialRedundancy.ToString();
         RedundancySlider.Value = initialRedundancy;
         BlockSizeCombo.SelectedIndex = initialBlockSize;
-        RecoveryFilesCombo.SelectedIndex = initialRecoveryFileIndex;
+        _uniformRecoveryIndex = initialRecoveryFileIndex;
+        RecoveryFilesCombo.SelectedIndex = 0;
         SizingCombo.SelectedIndex = 0;
         PercentModeRadio.IsChecked = true;
         BaseDirBox.TextChanged += (_, _) => UpdateEstimate();
@@ -314,9 +323,15 @@ public partial class MainWindow : Window
         RedundancyBox.Text = redundancy.ToString();
         RedundancySlider.Value = redundancy;
         BlockSizeCombo.SelectedIndex = Math.Clamp(_settings.BlockSizeIndex, 0, BlockSizeCombo.Items.Count - 1);
-        RecoveryFilesCombo.SelectedIndex = _settings.RecoveryFileCount is >= 1 and <= 31
+        _uniformRecoveryIndex = _settings.RecoveryFileCount is >= 1 and <= 31
             ? _settings.RecoveryFileCount
             : 0;
+        if (SizingCombo.SelectedIndex == 1)
+        {
+            _syncingRecoveryFiles = true;
+            RecoveryFilesCombo.SelectedIndex = _uniformRecoveryIndex;
+            _syncingRecoveryFiles = false;
+        }
 
         _syncingNumbers = false;
         _initializing = wasInitializing;
@@ -988,12 +1003,30 @@ public partial class MainWindow : Window
             return;
         }
 
-        RecoveryFilesCombo.IsEnabled = SizingCombo.SelectedIndex != 2;
+        ApplySizingModeUi();
         UpdateEstimate();
+    }
+
+    private void ApplySizingModeUi()
+    {
+        var uniform = SizingCombo.SelectedIndex == 1;
+        RecoveryFilesCombo.IsEnabled = uniform;
+        var targetIndex = uniform ? _uniformRecoveryIndex : 0;
+        if (RecoveryFilesCombo.SelectedIndex != targetIndex)
+        {
+            _syncingRecoveryFiles = true;
+            RecoveryFilesCombo.SelectedIndex = targetIndex;
+            _syncingRecoveryFiles = false;
+        }
     }
 
     private void EstimateOption_Changed(object sender, RoutedEventArgs e)
     {
+        if (!_syncingRecoveryFiles && SizingCombo.SelectedIndex == 1 && RecoveryFilesCombo.SelectedIndex is >= 0 and <= 31)
+        {
+            _uniformRecoveryIndex = RecoveryFilesCombo.SelectedIndex;
+        }
+
         if (EstimateText is not null)
         {
             UpdateEstimate();
@@ -1022,44 +1055,41 @@ public partial class MainWindow : Window
             }
         }
 
-        var files = ExpandEntries(outputForExclusion);
+        if (_scannedEntriesVersion != _entriesVersion)
+        {
+            _scannedSources = SourceFileCollector.ScanEntries(_entries);
+            _scannedEntriesVersion = _entriesVersion;
+        }
+
+        var included = _scannedSources
+            .Where(item => !SourceFileCollector.IsExcludedByOutput(item.FullPath, outputForExclusion))
+            .ToList();
         long totalSize = 0;
         long maxFile = 0;
-        var sizes = new List<long>(files.Count);
-
-        foreach (var file in files)
+        var sizes = new List<long>(included.Count);
+        foreach (var item in included)
         {
-            long length = 0;
-            try
+            sizes.Add(item.Length);
+            totalSize += item.Length;
+            if (item.Length > maxFile)
             {
-                length = new FileInfo(file).Length;
-            }
-            catch
-            {
-                // Ignore unreadable files.
-            }
-
-            sizes.Add(length);
-            totalSize += length;
-            if (length > maxFile)
-            {
-                maxFile = length;
+                maxFile = item.Length;
             }
         }
 
         if (_entries.Count == 0)
         {
             FileSummaryText.Text = Loc.T("L.NoFiles");
-        }
-        else
-        {
-            FileSummaryText.Text = Loc.T("L.SummaryFormat", _entries.Count, files.Count,
-                TargetEntry.FormatSize(totalSize), TargetEntry.FormatSize(maxFile));
+            EstimateText.Text = Loc.T("L.EstimateEmpty");
+            return;
         }
 
-        if (_entries.Count == 0)
+        FileSummaryText.Text = Loc.T("L.SummaryFormat", _entries.Count, included.Count,
+            TargetEntry.FormatSize(totalSize), TargetEntry.FormatSize(maxFile));
+
+        if (included.Count == 0)
         {
-            EstimateText.Text = Loc.T("L.EstimateEmpty");
+            EstimateText.Text = Loc.T("L.EstimateNoUsableSource");
             return;
         }
 
@@ -1079,18 +1109,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        var recoveryBlocks = 0.0;
+        var recoveryBlocks = 0;
         var inputValid = true;
 
         if (PercentModeRadio.IsChecked == true)
         {
             if (int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) && redundancy is >= 1 and <= 100)
             {
-                recoveryBlocks = Math.Round(sourceBlocks * redundancy / 100.0);
-                if (sourceBlocks > 0 && recoveryBlocks < 1)
-                {
-                    recoveryBlocks = 1;
-                }
+                recoveryBlocks = CreatePlanResolver.ComputeRedundancyRecoveryBlocks((int)sourceBlocks, redundancy);
             }
             else
             {
@@ -1099,7 +1125,8 @@ public partial class MainWindow : Window
         }
         else
         {
-            if (int.TryParse(RecoveryBlocksBox.Text.Trim(), out var blocks) && blocks is >= 1 and <= 65535)
+            if (int.TryParse(RecoveryBlocksBox.Text.Trim(), out var blocks) &&
+                CreatePlanResolver.IsValidRecoveryBlockCount(blocks))
             {
                 recoveryBlocks = blocks;
             }
@@ -1117,39 +1144,46 @@ public partial class MainWindow : Window
             return;
         }
 
-        var recoveryBytes = (long)(recoveryBlocks * blockSize);
+        var recoveryBytes = (long)recoveryBlocks * blockSize;
         var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
-        var recoveryBlockInt = Math.Max(1, (int)Math.Round(recoveryBlocks));
-        var recoverySelection = RecoveryFilesCombo.SelectedIndex is >= 1 and <= 31
-            ? RecoveryFilesCombo.SelectedIndex
-            : 0;
-        var autoRecoveryFiles = sizingIndex != 2 && recoverySelection == 0;
-        var effectiveRecoveryFiles = sizingIndex == 2
-            ? EstimateLimitedRecoveryFileCount(recoveryBlocks)
-            : autoRecoveryFiles
-                ? CreatePlanResolver.ResolveAutoRecoveryFileCount(
-                    totalSize, sourceBlocks, recoveryBlockInt, blockSize, files.Count)
-                : Math.Min(recoverySelection, recoveryBlockInt);
-        effectiveRecoveryFiles = Math.Max(1, effectiveRecoveryFiles);
+        var recoveryBlockInt = Math.Max(1, recoveryBlocks);
+        var largestSourceBlocks = maxFile > 0
+            ? (int)Math.Min(int.MaxValue, (maxFile - 1) / blockSize + 1)
+            : 1;
 
+        int[] volumeBlocks;
         string volumePart;
         if (sizingIndex == 2)
         {
+            volumeBlocks = CreatePlanResolver.GetLimitedVolumeBlocks(recoveryBlockInt, largestSourceBlocks);
             volumePart = Loc.T("L.VolumeLimited");
         }
-        else if (autoRecoveryFiles)
+        else if (sizingIndex == 1)
         {
-            volumePart = Loc.T("L.VolumeAutoCount", effectiveRecoveryFiles,
-                TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles))));
+            var recoverySelection = RecoveryFilesCombo.SelectedIndex is >= 1 and <= 31
+                ? RecoveryFilesCombo.SelectedIndex
+                : 0;
+            var autoRecoveryFiles = recoverySelection == 0;
+            var effectiveRecoveryFiles = autoRecoveryFiles
+                ? CreatePlanResolver.ResolveAutoRecoveryFileCount(
+                    totalSize, sourceBlocks, recoveryBlockInt, blockSize, included.Count)
+                : Math.Min(recoverySelection, recoveryBlockInt);
+            effectiveRecoveryFiles = Math.Max(1, effectiveRecoveryFiles);
+            volumeBlocks = CreatePlanResolver.GetUniformVolumeBlocks(recoveryBlockInt, effectiveRecoveryFiles);
+            var perVolume = TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles)));
+            volumePart = autoRecoveryFiles
+                ? Loc.T("L.VolumeAutoCount", effectiveRecoveryFiles, perVolume)
+                : Loc.T("L.VolumeCount", effectiveRecoveryFiles, perVolume);
         }
         else
         {
-            volumePart = Loc.T("L.VolumeCount", effectiveRecoveryFiles,
-                TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles))));
+            volumeBlocks = CreatePlanResolver.GetVariableVolumeBlocks(recoveryBlockInt);
+            var perVolume = TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, volumeBlocks.Length)));
+            volumePart = Loc.T("L.VolumeVariableCount", volumeBlocks.Length, perVolume);
         }
 
-        var efficiency = CreatePlanResolver.EstimateEfficiency(
-            totalSize, sourceBlocks, recoveryBlocks, blockSize, files.Count, effectiveRecoveryFiles);
+        var efficiency = CreatePlanResolver.EstimateEfficiencyWithVolumes(
+            totalSize, sourceBlocks, recoveryBlocks, blockSize, included.Count, volumeBlocks);
 
         EstimateText.Text = Loc.T("L.EstimateFormat",
             sourceBlocks.ToString("N0"),
@@ -1158,12 +1192,6 @@ public partial class MainWindow : Window
             TargetEntry.FormatSize(recoveryBytes),
             volumePart,
             Loc.T("L.EfficiencyEstimate", efficiency));
-    }
-
-    private static int EstimateLimitedRecoveryFileCount(double recoveryBlocks)
-    {
-        var blocks = Math.Max(1, (int)Math.Round(recoveryBlocks));
-        return Math.Max(1, (int)Math.Floor(Math.Log2(blocks)) + 1);
     }
 
     private static long GetPar2SetTotalBytes(string par2Path)
@@ -1249,7 +1277,7 @@ public partial class MainWindow : Window
 
     private void SubmitCreate(bool runNow)
     {
-        if (_running)
+        if (IsBusy)
         {
             return;
         }
@@ -1283,7 +1311,7 @@ public partial class MainWindow : Window
         else
         {
             if (!int.TryParse(RecoveryBlocksBox.Text.Trim(), out recoveryBlockCount) ||
-                recoveryBlockCount is < 1 or > 65535)
+                !CreatePlanResolver.IsValidRecoveryBlockCount(recoveryBlockCount))
             {
                 ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnEnterBlocks"));
                 return;
@@ -1293,7 +1321,7 @@ public partial class MainWindow : Window
         var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
         var recoveryFiles = 0;
         var autoRecoveryFiles = false;
-        if (sizingIndex != 2)
+        if (sizingIndex == 1)
         {
             var recoverySelection = RecoveryFilesCombo.SelectedIndex;
             if (recoverySelection is < 0 or > 31)
@@ -1350,43 +1378,39 @@ public partial class MainWindow : Window
             return;
         }
 
-        try
+        if (File.Exists(outputFull) || Directory.Exists(outputFull))
         {
-            Directory.CreateDirectory(outputDir);
-        }
-        catch (Exception ex)
-        {
-            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrCreateOutputDir") + ex.Message);
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.ErrOutputExists") + outputFull);
             return;
         }
 
-        var files = ExpandEntries(outputFull);
-        if (files.Count == 0)
+        if (_queue.Any(t =>
+                t.Kind == QueueTaskKind.Create &&
+                t.State == QueueTaskState.Pending &&
+                string.Equals(t.Par2Path, outputFull, StringComparison.OrdinalIgnoreCase)))
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnOutputQueued") + outputFull);
+            return;
+        }
+
+        var sourceItems = SourceFileCollector.ExpandItems(_entries, outputFull);
+        if (sourceItems.Count == 0)
         {
             ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnNoUsableSource"));
             return;
         }
 
+        var files = sourceItems.Select(item => item.FullPath).ToList();
         long sourceBytes = 0;
         long maxFileSize = 0;
-        var fileSizes = new List<long>(files.Count);
-        foreach (var file in files)
+        var fileSizes = new List<long>(sourceItems.Count);
+        foreach (var item in sourceItems)
         {
-            long length = 0;
-            try
+            fileSizes.Add(item.Length);
+            sourceBytes += item.Length;
+            if (item.Length > maxFileSize)
             {
-                length = new FileInfo(file).Length;
-            }
-            catch
-            {
-                // Ignore unreadable files.
-            }
-
-            fileSizes.Add(length);
-            sourceBytes += length;
-            if (length > maxFileSize)
-            {
-                maxFileSize = length;
+                maxFileSize = item.Length;
             }
         }
 
@@ -1410,9 +1434,9 @@ public partial class MainWindow : Window
         }
 
         var expectedRecoveryBlocks = percentMode
-            ? (int)Math.Max(1, Math.Round(sourceBlocksForRun * redundancy / 100.0))
+            ? CreatePlanResolver.ComputeRedundancyRecoveryBlocks((int)sourceBlocksForRun, redundancy)
             : recoveryBlockCount;
-        if (sizingIndex != 2)
+        if (sizingIndex == 1)
         {
             if (autoRecoveryFiles)
             {
@@ -1449,7 +1473,7 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var outside = files.FirstOrDefault(f => !IsSameOrChild(f, baseDir));
+            var outside = files.FirstOrDefault(f => !SourceFileCollector.IsSameOrChild(f, baseDir));
             if (outside is not null)
             {
                 ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnFilesOutsideBase") + outside);
@@ -1458,12 +1482,22 @@ public partial class MainWindow : Window
         }
         else
         {
-            baseDir = FindCommonRoot(files);
+            baseDir = SourceFileCollector.FindCommonRoot(files);
             if (string.IsNullOrEmpty(baseDir))
             {
                 ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrSameDrive"));
                 return;
             }
+        }
+
+        try
+        {
+            Directory.CreateDirectory(outputDir);
+        }
+        catch (Exception ex)
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Error, Loc.T("L.ErrCreateOutputDir") + ex.Message);
+            return;
         }
 
         var args = new List<string> { "create" };
@@ -1480,18 +1514,19 @@ public partial class MainWindow : Window
         // uses the same block size that the estimate and plan were based on.
         args.Add("-s" + runBlockSize);
 
+        // Variable is par2's default scheme and must not pass -n: par2cmdline forces the
+        // uniform scheme whenever an explicit recovery file count is supplied.
         if (sizingIndex == 1)
         {
             args.Add("-u");
+            if (recoveryFiles > 0)
+            {
+                args.Add("-n" + recoveryFiles);
+            }
         }
         else if (sizingIndex == 2)
         {
             args.Add("-l");
-        }
-
-        if (recoveryFiles > 0)
-        {
-            args.Add("-n" + recoveryFiles);
         }
 
         if (memoryMb > 0)
@@ -1518,7 +1553,7 @@ public partial class MainWindow : Window
         args.Add(outputFull);
         foreach (var file in files)
         {
-            args.Add(Path.GetRelativePath(baseDir, file));
+            args.Add(SourceFileCollector.FormatRelativeArgument(Path.GetRelativePath(baseDir, file)));
         }
 
         var request = new Par2RunRequest
@@ -1578,112 +1613,6 @@ public partial class MainWindow : Window
         }
 
         return true;
-    }
-
-    private List<string> ExpandEntries(string outputFull)
-    {
-        var result = new List<string>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var outputDir = Path.GetDirectoryName(outputFull) ?? "";
-        var outputBase = Path.GetFileNameWithoutExtension(outputFull);
-
-        void TryAdd(string path)
-        {
-            string full;
-            try
-            {
-                full = Path.GetFullPath(path);
-            }
-            catch
-            {
-                return;
-            }
-
-            if (!seen.Add(full))
-            {
-                return;
-            }
-
-            if (string.Equals(full, outputFull, StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            var dir = Path.GetDirectoryName(full) ?? "";
-            var name = Path.GetFileName(full);
-            if (string.Equals(dir, outputDir, StringComparison.OrdinalIgnoreCase) &&
-                name.StartsWith(outputBase + ".vol", StringComparison.OrdinalIgnoreCase) &&
-                name.EndsWith(".par2", StringComparison.OrdinalIgnoreCase))
-            {
-                return;
-            }
-
-            result.Add(full);
-        }
-
-        foreach (var entry in _entries)
-        {
-            if (entry.IsFolder)
-            {
-                try
-                {
-                    foreach (var file in Directory.EnumerateFiles(entry.FullPath, "*", SearchOption.AllDirectories))
-                    {
-                        TryAdd(file);
-                    }
-                }
-                catch
-                {
-                    // Skip folders that became inaccessible.
-                }
-            }
-            else if (File.Exists(entry.FullPath))
-            {
-                TryAdd(entry.FullPath);
-            }
-        }
-
-        return result;
-    }
-
-    private static string? FindCommonRoot(IReadOnlyList<string> files)
-    {
-        var common = Path.GetDirectoryName(files[0]);
-        if (string.IsNullOrEmpty(common))
-        {
-            return null;
-        }
-
-        for (var i = 1; i < files.Count; i++)
-        {
-            var dir = Path.GetDirectoryName(files[i]);
-            if (string.IsNullOrEmpty(dir))
-            {
-                return null;
-            }
-
-            while (!IsSameOrChild(dir, common))
-            {
-                var parent = Path.GetDirectoryName(common);
-                if (string.IsNullOrEmpty(parent) || string.Equals(parent, common, StringComparison.OrdinalIgnoreCase))
-                {
-                    return null;
-                }
-
-                common = parent;
-            }
-        }
-
-        return common;
-    }
-
-    private static bool IsSameOrChild(string path, string root)
-    {
-        static string Normalize(string value) =>
-            Path.GetFullPath(value).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)
-            + Path.DirectorySeparatorChar;
-
-        return Normalize(path).StartsWith(Normalize(root), StringComparison.OrdinalIgnoreCase);
     }
 
     private static void AddRecoveryFileOptions(ComboBox combo)
@@ -1881,7 +1810,7 @@ public partial class MainWindow : Window
 
     private void SubmitVerify(bool runNow)
     {
-        if (_running)
+        if (IsBusy)
         {
             return;
         }
@@ -2106,11 +2035,11 @@ public partial class MainWindow : Window
         var selected = GetSelectedQueueTasks();
 
         QueueEmptyHint.Visibility = _queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        StartQueueButton.IsEnabled = !_running && !_queueLoopActive && hasPending;
-        RemoveQueueButton.IsEnabled = !_running && selected.Any(t => t.State != QueueTaskState.Running);
-        ClearFinishedButton.IsEnabled = !_running && hasFinished;
+        StartQueueButton.IsEnabled = !IsBusy && hasPending;
+        RemoveQueueButton.IsEnabled = !IsBusy && selected.Any(t => t.State != QueueTaskState.Running);
+        ClearFinishedButton.IsEnabled = !IsBusy && hasFinished;
 
-        QueueRepairNowButton.IsEnabled = !_running && selected.Any(IsRepairableVerify);
+        QueueRepairNowButton.IsEnabled = !IsBusy && selected.Any(IsRepairableVerify);
     }
 
     private List<QueueTask> GetSelectedQueueTasks()
@@ -2169,7 +2098,7 @@ public partial class MainWindow : Window
 
     private void RemoveQueueButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_running)
+        if (IsBusy)
         {
             return;
         }
@@ -2188,7 +2117,7 @@ public partial class MainWindow : Window
 
     private void ClearFinishedButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_running)
+        if (IsBusy)
         {
             return;
         }
@@ -2206,7 +2135,7 @@ public partial class MainWindow : Window
 
     private void QueueRepairNowButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_running)
+        if (IsBusy)
         {
             return;
         }
@@ -2345,7 +2274,7 @@ public partial class MainWindow : Window
 
     private async void VerifyCreatedButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_running || string.IsNullOrEmpty(_lastPar2Path) || !File.Exists(_lastPar2Path))
+        if (IsBusy || string.IsNullOrEmpty(_lastPar2Path) || !File.Exists(_lastPar2Path))
         {
             return;
         }
@@ -2420,41 +2349,70 @@ public partial class MainWindow : Window
                 _settings.CleanupUseRecycleBin);
         }
 
-        _cts = new CancellationTokenSource();
-        Par2RunResult result;
+        HashSet<string>? existingSetFiles = null;
+        if (request.Operation == Par2Operation.Create)
+        {
+            existingSetFiles = new HashSet<string>(
+                CleanupService.FindRecoveryVolumes(task.Par2Path), StringComparer.OrdinalIgnoreCase);
+        }
 
-        try
+        Par2RunResult result;
+        var preflight = CreatePreflight.Check(request);
+        if (preflight is not null)
         {
-            result = await _runner.RunAsync(
-                request,
-                line => Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (runGeneration == _runGeneration)
-                    {
-                        AppendLog(line);
-                    }
-                })),
-                progress => Dispatcher.BeginInvoke(new Action(() =>
-                {
-                    if (runGeneration == _activeRunGeneration)
-                    {
-                        ApplyProgress(progress, task);
-                    }
-                })),
-                _cts.Token);
+            result = new Par2RunResult
+            {
+                ExitCode = -1,
+                PreflightKey = preflight.DetailKey,
+                PreflightArgs = preflight.Args
+            };
         }
-        catch (Exception ex)
+        else
         {
-            result = new Par2RunResult { ExitCode = -1, Error = ex.Message };
-        }
-        finally
-        {
-            _cts?.Dispose();
-            _cts = null;
+            _cts = new CancellationTokenSource();
+            try
+            {
+                result = await _runner.RunAsync(
+                    request,
+                    line => Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (runGeneration == _runGeneration)
+                        {
+                            AppendLog(line);
+                        }
+                    })),
+                    progress => Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (runGeneration == _activeRunGeneration)
+                        {
+                            ApplyProgress(progress, task);
+                        }
+                    })),
+                    _cts.Token);
+            }
+            catch (Exception ex)
+            {
+                result = new Par2RunResult { ExitCode = -1, Error = ex.Message };
+            }
+            finally
+            {
+                _cts?.Dispose();
+                _cts = null;
+            }
         }
 
         // Stop late progress callbacks from overwriting the final outcome.
         _activeRunGeneration = 0;
+
+        // A hard-killed create cannot run par2cmdline's own incomplete-file cleanup.
+        if (result.Canceled && request.Operation == Par2Operation.Create && existingSetFiles is not null)
+        {
+            var partialFiles = CleanupService.FindNewRecoveryFiles(task.Par2Path, existingSetFiles);
+            if (partialFiles.Count > 0)
+            {
+                CleanupService.DeleteFiles(partialFiles, useRecycleBin: false);
+            }
+        }
 
         QueueTask? followUp = null;
         try
@@ -2558,6 +2516,21 @@ public partial class MainWindow : Window
             return null;
         }
 
+        if (!string.IsNullOrEmpty(result.PreflightKey))
+        {
+            task.ExitCode = null;
+            var (statusKey, statusTextKey) = task.Kind switch
+            {
+                QueueTaskKind.Create => ("L.QStatusFailed", "L.StatusCreateFailed"),
+                QueueTaskKind.Verify => ("L.QStatusVerifyError", "L.StatusVerifyError"),
+                _ => ("L.QStatusRepairError", "L.StatusRepairError")
+            };
+            task.SetState(QueueTaskState.Error, statusKey);
+            task.SetDetailKey(result.PreflightKey!, result.PreflightArgs);
+            StatusText.Text = Loc.T(statusTextKey);
+            return null;
+        }
+
         if (!string.IsNullOrEmpty(result.Error))
         {
             task.SetState(QueueTaskState.Error, "L.QStatusFailed");
@@ -2611,7 +2584,15 @@ public partial class MainWindow : Window
                     }
 
                     task.SetState(QueueTaskState.Error, "L.QStatusFailed");
-                    task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
+                    if ((result.Log ?? "").Contains("already exists", StringComparison.OrdinalIgnoreCase))
+                    {
+                        task.SetDetailKey("L.QDetailOutputExists");
+                    }
+                    else
+                    {
+                        task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
+                    }
+
                     StatusText.Text = Loc.T("L.StatusCreateFailed");
                     SetLogVisible(true);
                 }
@@ -2652,6 +2633,16 @@ public partial class MainWindow : Window
                     task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
                 }
 
+                if (!string.IsNullOrEmpty(task.PendingVolumeCleanupPar2Path))
+                {
+                    var cleanupSummary = RunVolumeCleanup(
+                        task.PendingVolumeCleanupPar2Path, task.PendingVolumeCleanupUseRecycleBin);
+                    if (cleanupSummary.Length > 0)
+                    {
+                        task.SetDetailText(task.Detail + " · " + cleanupSummary);
+                    }
+                }
+
                 if (result.ExitCode == 1 && task.AutoRepair)
                 {
                     followUp = TryCreateRepairTask(task);
@@ -2663,12 +2654,47 @@ public partial class MainWindow : Window
                 if (result.ExitCode == 0)
                 {
                     var detail = Loc.T("L.QDetailRepairDone");
+
+                    // Create the follow-up verify first so volume cleanup can be deferred until
+                    // after verification (deleting the .par2 set now would break the verify task).
+                    QueueTask? verify = null;
+                    if (_settings.VerifyAfterRepair)
+                    {
+                        verify = TryCreateVerifyTask(task);
+                    }
+
                     if (cleanupContext is not null && report is not null)
                     {
-                        var cleanupSummary = RunPostRepairCleanup(cleanupContext, report);
-                        if (cleanupSummary.Length > 0)
+                        var parts = new List<string>();
+                        if (cleanupContext.DeleteBackups)
                         {
-                            detail += " · " + cleanupSummary;
+                            var backupSummary = RunBackupCleanup(cleanupContext, report);
+                            if (backupSummary.Length > 0)
+                            {
+                                parts.Add(backupSummary);
+                            }
+                        }
+
+                        var deferVolumes = cleanupContext.DeleteVolumes && verify is not null;
+                        if (cleanupContext.DeleteVolumes && !deferVolumes)
+                        {
+                            var volumeSummary = RunVolumeCleanup(cleanupContext.Par2Path, cleanupContext.UseRecycleBin);
+                            if (volumeSummary.Length > 0)
+                            {
+                                parts.Add(volumeSummary);
+                            }
+                        }
+
+                        if (deferVolumes)
+                        {
+                            verify!.PendingVolumeCleanupPar2Path = cleanupContext.Par2Path;
+                            verify.PendingVolumeCleanupUseRecycleBin = cleanupContext.UseRecycleBin;
+                            parts.Add(Loc.T("L.CleanupDeferred"));
+                        }
+
+                        if (parts.Count > 0)
+                        {
+                            detail += " · " + string.Join(" · ", parts);
                         }
                     }
 
@@ -2677,11 +2703,7 @@ public partial class MainWindow : Window
                     StatusText.Text = Loc.T("L.StatusRepairDone");
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
-
-                    if (_settings.VerifyAfterRepair)
-                    {
-                        followUp = TryCreateVerifyTask(task);
-                    }
+                    followUp = verify;
                 }
                 else if (result.ExitCode == 2)
                 {
@@ -2709,36 +2731,33 @@ public partial class MainWindow : Window
         return followUp;
     }
 
-    private static string RunPostRepairCleanup(RepairCleanupContext context, VerifyReport report)
+    private static string RunBackupCleanup(RepairCleanupContext context, VerifyReport report)
     {
-        var toDelete = new List<string>();
+        var backups = CleanupService.FindNewBackups(
+            context.Directory,
+            report.Files.Select(f => f.Name),
+            context.ExistingBackups);
+        return DeleteAndSummarize(backups, context.UseRecycleBin);
+    }
 
-        if (context.DeleteBackups)
-        {
-            toDelete.AddRange(CleanupService.FindNewBackups(
-                context.Directory,
-                report.Files.Select(f => f.Name),
-                context.ExistingBackups));
-        }
+    private static string RunVolumeCleanup(string par2Path, bool useRecycleBin) =>
+        DeleteAndSummarize(CleanupService.FindRecoveryVolumes(par2Path), useRecycleBin);
 
-        if (context.DeleteVolumes)
-        {
-            toDelete.AddRange(CleanupService.FindRecoveryVolumes(context.Par2Path));
-        }
-
+    private static string DeleteAndSummarize(IEnumerable<string> toDelete, bool useRecycleBin)
+    {
         var distinct = toDelete.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (distinct.Count == 0)
         {
             return "";
         }
 
-        var (deleted, failed) = CleanupService.DeleteFiles(distinct, context.UseRecycleBin);
+        var (deleted, failed) = CleanupService.DeleteFiles(distinct, useRecycleBin);
         if (deleted == 0 && failed == 0)
         {
             return "";
         }
 
-        var key = (deleted > 0, failed > 0, context.UseRecycleBin) switch
+        var key = (deleted > 0, failed > 0, useRecycleBin) switch
         {
             (_, true, true) => "L.CleanupDoneRecycledFailed",
             (_, true, false) => "L.CleanupDoneFailed",
