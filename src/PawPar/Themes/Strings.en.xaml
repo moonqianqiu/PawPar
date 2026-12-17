@@ -46,7 +46,7 @@
     <sys:String x:Key="L.SizingLimited">Limited (-l)</sys:String>
     <sys:String x:Key="L.TipSizing">Variable: par2 default; Uniform: -u; Limited: -l</sys:String>
     <sys:String x:Key="L.RecoveryFiles">Recovery files</sys:String>
-    <sys:String x:Key="L.TipRecoveryFiles">Optional; leave blank for automatic (1–31)</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">Default 4; leave blank for automatic (1–31)</sys:String>
     <sys:String x:Key="L.MemoryLimit">Memory limit (MB)</sys:String>
     <sys:String x:Key="L.TipMemory">Leave blank for backend default (par2 -m)</sys:String>
     <sys:String x:Key="L.Threads">Threads</sys:String>
@@ -64,7 +64,8 @@
     <sys:String x:Key="L.VolumeLimited">limited size (-l)</sys:String>
     <sys:String x:Key="L.VolumeCount">{0} recovery file(s) (~{1} each)</sys:String>
     <sys:String x:Key="L.VolumeAuto">volumes auto</sys:String>
-    <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks · ~{3} recovery data · {4}</sys:String>
+    <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks · ~{3} recovery data · {4} · {5}</sys:String>
+    <sys:String x:Key="L.EfficiencyEstimate">efficiency ~{0:0.#}% (est. packet overhead)</sys:String>
 
     <!-- Verify / repair pages -->
     <sys:String x:Key="L.VerifyTitle">Verify files</sys:String>
@@ -101,7 +102,7 @@
     <sys:String x:Key="L.DefaultRedundancy">Default redundancy (%)</sys:String>
     <sys:String x:Key="L.DefaultBlockSize">Default block size</sys:String>
     <sys:String x:Key="L.DefaultRecoveryFiles">Default recovery files (optional)</sys:String>
-    <sys:String x:Key="L.DefaultRecoveryFilesTip">Leave blank for automatic (1–31).</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFilesTip">Default 4; leave blank for automatic (1–31).</sys:String>
     <sys:String x:Key="L.SectionCleanup">Post-repair cleanup</sys:String>
     <sys:String x:Key="L.CleanupHint">Runs only after a successful repair. All options are off by default. Enable "Move to Recycle Bin" to make deleted files recoverable.</sys:String>
     <sys:String x:Key="L.CleanupBackups">Delete .1 backup files</sys:String>
@@ -206,6 +207,7 @@
     <sys:String x:Key="L.StatusCreateDone">Create complete</sys:String>
     <sys:String x:Key="L.StatusCreateFailed">Create failed</sys:String>
     <sys:String x:Key="L.CreateDoneBanner">Recovery set created: </sys:String>
+    <sys:String x:Key="L.CreateDoneBannerWithEfficiency">Recovery set created (actual efficiency {0:0.#}%): {1}</sys:String>
     <sys:String x:Key="L.CreateFailedBanner">Create failed (exit code {0}). Expand the log for details.</sys:String>
     <sys:String x:Key="L.StatusVerifyDone">Verify complete</sys:String>
     <sys:String x:Key="L.VerifyAllOk">Verification complete: all files are OK, no repair needed.</sys:String>

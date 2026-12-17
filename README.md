@@ -4,7 +4,7 @@ PawPar 是一个面向 Windows 的现代化 PAR2 恢复工具图形界面，基�
 
 ## 功能
 
-- **创建恢复卷**：拖拽或选择文件/文件夹；冗余率滑条与预设，或直接指定恢复块数；块大小、恢复卷大小方案（可变 / 统一 / 限制）、恢复文件数和输出位置可调；高级选项支持内存上限、线程数、并行哈希与自定义基准目录；实时预估源块、恢复块与恢复数据大小
+- **创建恢复卷**：拖拽或选择文件/文件夹；冗余率滑条与预设，或直接指定恢复块数；块大小、恢复卷大小方案（可变 / 统一 / 限制）、恢复文件数（默认 4 个）和输出位置可调；高级选项支持内存上限、线程数、并行哈希与自定义基准目录；实时预估源块、恢复块、恢复数据大小与创建效率，创建完成后显示实际效率
 - **校验文件**：逐文件展示完好 / 损坏 / 缺失状态，统计卡显示各状态数量与可用数据块比例；可修复时支持一键“立即修复”
 - **修复文件**：依据 `.par2` 恢复卷重建损坏或缺失的源文件，并展示修复后的逐文件结果
 - **修复后清理（可选，默认关闭）**：修复成功后可按需删除本次产生的 `.1` 备份文件、删除 `.par2` 主文件及同名 `.vol*.par2` 恢复卷，并支持移至回收站
@@ -34,15 +34,40 @@ artifacts/bin/PawPar/<Configuration>/   构建输出
 artifacts/obj/PawPar/<Configuration>/   中间文件
 ```
 
-## 本地运行发布版（框架依赖，体积最小）
+## 本地运行
 
 ```powershell
 dotnet build src\PawPar\PawPar.csproj -c Release -r win-x64
 ```
 
-输出位于 `artifacts\bin\PawPar\release_win-x64\`，可直接运行其中的 `PawPar.exe`（包含 `backend\par2.exe`，par2cmdline-turbo 1.5.0）。`artifacts/` 已在 `.gitignore` 中忽略，仓库根目录不再生成 `publish/`。
+输出位于 `artifacts\bin\PawPar\release_win-x64\`，可直接运行其中的 `PawPar.exe`（同目录的 `backend\par2.exe` 为 par2cmdline-turbo 1.5.0）。`artifacts/` 已在 `.gitignore` 中忽略，仓库根目录不再生成 `publish/`。
 
-GitHub Actions 会在推送 `v*` 标签时自动执行 publish 并上传 `PawPar-<tag>-win-x64.zip` 到 GitHub Release；该压缩包是框架依赖版，需要安装 .NET 10 Desktop Runtime。
+## 下载版本与发布
+
+推送形如 `vX.Y.Z` 的 tag 会触发 GitHub Actions 发布两个压缩包，tag 中的版本号会注入程序版本：
+
+| 下载文件 | 说明 |
+| --- | --- |
+| `PawPar-<tag>-win-x64-framework-dependent.zip` | `PawPar.exe` 为框架依赖单文件，需要安装 .NET 10 Desktop Runtime |
+| `PawPar-<tag>-win-x64-self-contained.zip` | `PawPar.exe` 为自包含单文件（已压缩），无需安装 .NET 运行时 |
+
+两个包解压后的结构均为 `PawPar.exe` + `backend\par2.exe` + `backend\COPYING`，并附带 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`README.md`。`par2.exe` 不打包进 `PawPar.exe`，始终作为独立后端文件放在 `backend\` 目录中。
+
+发布流程：
+
+```powershell
+git tag v0.2.0
+git push origin v0.2.0
+```
+
+`.github/workflows/ci.yml` 在 push `master`、Pull Request 和手动触发时执行 Release 构建检查；`.github/workflows/release.yml` 在推送 `v*` tag 时构建两个单文件压缩包并创建或更新 GitHub Release。
+
+本地试发布单文件版本：
+
+```powershell
+dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish\framework-dependent
+dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish\self-contained
+```
 
 ## 命令行参数
 
@@ -56,6 +81,7 @@ PawPar.exe "D:\data\project"
 
 ```
 assets/backend/       捆绑的 par2cmdline-turbo 后端（GPLv2）与许可证
+.github/workflows/    CI 构建检查与 tag 自动发布工作流
 Directory.Build.props 将 bin / obj 统一重定向到根目录 artifacts/
 src/PawPar/           WPF 应用源码
   Assets/             应用图标

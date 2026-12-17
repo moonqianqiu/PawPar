@@ -1,0 +1,118 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Publish Release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Resolve version from tag
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') {
+            throw "Release tag must match vX.Y.Z, got: $tag"
+          }
+          $version = $Matches[1]
+          "TAG=$tag" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "Release tag: $tag (version $version)"
+
+      - name: Publish framework-dependent single-file
+        shell: pwsh
+        run: |
+          dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 `
+            --self-contained false `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            "-p:Version=$env:VERSION" `
+            -o publish\framework-dependent `
+            --nologo
+
+      - name: Publish self-contained single-file
+        shell: pwsh
+        run: |
+          dotnet publish src\PawPar\PawPar.csproj -c Release -r win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true `
+            -p:DebugType=none `
+            -p:DebugSymbols=false `
+            "-p:Version=$env:VERSION" `
+            -o publish\self-contained `
+            --nologo
+
+      - name: Prepare release folders
+        shell: pwsh
+        run: |
+          foreach ($variant in @("framework-dependent", "self-contained")) {
+            $dir = Join-Path "publish" $variant
+            foreach ($required in @("PawPar.exe", "backend\par2.exe", "backend\COPYING")) {
+              if (-not (Test-Path (Join-Path $dir $required))) {
+                throw "Missing required file: $dir\$required"
+              }
+            }
+            Copy-Item LICENSE -Destination $dir -Force
+            Copy-Item THIRD-PARTY-NOTICES.md -Destination $dir -Force
+            Copy-Item README.md -Destination $dir -Force
+          }
+
+      - name: Package release zips
+        shell: pwsh
+        run: |
+          $tag = $env:TAG
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          Compress-Archive -Path "publish\framework-dependent\*" `
+            -DestinationPath "release\PawPar-$tag-win-x64-framework-dependent.zip" -Force
+          Compress-Archive -Path "publish\self-contained\*" `
+            -DestinationPath "release\PawPar-$tag-win-x64-self-contained.zip" -Force
+          Get-ChildItem release | Format-Table Name, Length
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ github.ref_name }}
+          path: release/*.zip
+          if-no-files-found: error
+
+      - name: Create or update GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:TAG
+          $assets = @(Get-ChildItem release -Filter "*.zip" | ForEach-Object { $_.FullName })
+          if ($assets.Count -ne 2) {
+            throw "Expected 2 release assets, found $($assets.Count)"
+          }
+
+          $previousErrorPreference = $ErrorActionPreference
+          $ErrorActionPreference = "Continue"
+          gh release view $tag --json tagName *> $null
+          $releaseExists = $LASTEXITCODE -eq 0
+          $ErrorActionPreference = $previousErrorPreference
+
+          if ($releaseExists) {
+            gh release upload $tag $assets --clobber
+          } else {
+            gh release create $tag $assets --title "PawPar $tag" --generate-notes --verify-tag
+          }

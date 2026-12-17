@@ -46,7 +46,7 @@
     <sys:String x:Key="L.SizingLimited">限制 (-l)</sys:String>
     <sys:String x:Key="L.TipSizing">可变：par2 默认；统一大小：-u；限制大小：-l</sys:String>
     <sys:String x:Key="L.RecoveryFiles">恢复文件数</sys:String>
-    <sys:String x:Key="L.TipRecoveryFiles">可选，留空由 par2 自动决定，取值范围 1–31</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">默认 4 个；留空由 par2 自动决定，取值范围 1–31</sys:String>
     <sys:String x:Key="L.MemoryLimit">内存上限 (MB)</sys:String>
     <sys:String x:Key="L.TipMemory">留空使用后端默认值（par2 -m）</sys:String>
     <sys:String x:Key="L.Threads">线程数</sys:String>
@@ -64,7 +64,8 @@
     <sys:String x:Key="L.VolumeLimited">卷大小受限 (-l)</sys:String>
     <sys:String x:Key="L.VolumeCount">恢复卷 {0} 个（约 {1} / 个）</sys:String>
     <sys:String x:Key="L.VolumeAuto">卷数自动</sys:String>
-    <sys:String x:Key="L.EstimateFormat">源块约 {0} 个（{1}）· 恢复块约 {2} 个 · 恢复数据约 {3} · {4}</sys:String>
+    <sys:String x:Key="L.EstimateFormat">源块约 {0} 个（{1}）· 恢复块约 {2} 个 · 恢复数据约 {3} · {4} · {5}</sys:String>
+    <sys:String x:Key="L.EfficiencyEstimate">效率约 {0:0.#}%（按包开销估算）</sys:String>
 
     <!-- Verify / repair pages -->
     <sys:String x:Key="L.VerifyTitle">校验文件</sys:String>
@@ -101,7 +102,7 @@
     <sys:String x:Key="L.DefaultRedundancy">默认冗余率 (%)</sys:String>
     <sys:String x:Key="L.DefaultBlockSize">默认块大小</sys:String>
     <sys:String x:Key="L.DefaultRecoveryFiles">默认恢复文件数（可选）</sys:String>
-    <sys:String x:Key="L.DefaultRecoveryFilesTip">留空表示由 par2 自动决定，取值范围 1–31。</sys:String>
+    <sys:String x:Key="L.DefaultRecoveryFilesTip">默认 4 个；留空表示由 par2 自动决定，取值范围 1–31。</sys:String>
     <sys:String x:Key="L.SectionCleanup">修复后清理</sys:String>
     <sys:String x:Key="L.CleanupHint">仅在修复成功后执行。默认全部关闭，避免误删文件；开启「移至回收站」后可在回收站中找回。</sys:String>
     <sys:String x:Key="L.CleanupBackups">删除 .1 备份文件</sys:String>
@@ -206,6 +207,7 @@
     <sys:String x:Key="L.StatusCreateDone">创建完成</sys:String>
     <sys:String x:Key="L.StatusCreateFailed">创建失败</sys:String>
     <sys:String x:Key="L.CreateDoneBanner">恢复卷创建完成：</sys:String>
+    <sys:String x:Key="L.CreateDoneBannerWithEfficiency">恢复卷创建完成（实际效率 {0:0.#}%）：{1}</sys:String>
     <sys:String x:Key="L.CreateFailedBanner">创建失败（退出码 {0}），请展开运行日志查看详情。</sys:String>
     <sys:String x:Key="L.StatusVerifyDone">校验完成</sys:String>
     <sys:String x:Key="L.VerifyAllOk">校验完成：所有文件完好，无需修复。</sys:String>

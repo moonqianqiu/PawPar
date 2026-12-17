@@ -6,8 +6,31 @@ namespace PawPar.Services;
 
 public sealed record Par2Progress(string Phase, double? Percent);
 
+public sealed class Par2CreateStats
+{
+    public long BlockSize { get; set; }
+    public int SourceBlockCount { get; set; }
+    public int RecoveryBlockCount { get; set; }
+    public int RecoveryFileCount { get; set; }
+}
+
 public static class Par2OutputParser
 {
+    private static readonly Regex CreateBlockSizeRegex = new(
+        @"^Block size:\s*(?<size>\d+)\s*$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex CreateSourceBlocksRegex = new(
+        @"^Source block count:\s*(?<count>\d+)\s*$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex CreateRecoveryBlocksRegex = new(
+        @"^Recovery block count:\s*(?<count>\d+)\s*$",
+        RegexOptions.Compiled);
+
+    private static readonly Regex CreateRecoveryFilesRegex = new(
+        @"^Recovery file count:\s*(?<count>\d+)\s*$",
+        RegexOptions.Compiled);
     private static readonly Regex ProgressRegex = new(
         @"^(?<phase>[A-Za-z][A-Za-z ]*?):\s*(?<pct>\d+(?:\.\d+)?)%\s*$",
         RegexOptions.Compiled);
@@ -98,6 +121,53 @@ public static class Par2OutputParser
 
     private static string MapPhase(string phase) =>
         PhaseNames.TryGetValue(phase.Trim(), out var key) ? Loc.T(key) : phase;
+
+    public static Par2CreateStats? ParseCreateStats(string? log)
+    {
+        if (string.IsNullOrEmpty(log))
+        {
+            return null;
+        }
+
+        var stats = new Par2CreateStats();
+        var found = false;
+        foreach (var rawLine in log.Split('\n'))
+        {
+            var line = rawLine.Trim().TrimEnd('\r');
+            if (line.Length == 0)
+            {
+                continue;
+            }
+
+            Match match;
+            if ((match = CreateBlockSizeRegex.Match(line)).Success &&
+                long.TryParse(match.Groups["size"].Value, out var blockSize))
+            {
+                stats.BlockSize = blockSize;
+                found = true;
+            }
+            else if ((match = CreateSourceBlocksRegex.Match(line)).Success &&
+                     int.TryParse(match.Groups["count"].Value, out var sourceBlocks))
+            {
+                stats.SourceBlockCount = sourceBlocks;
+                found = true;
+            }
+            else if ((match = CreateRecoveryBlocksRegex.Match(line)).Success &&
+                     int.TryParse(match.Groups["count"].Value, out var recoveryBlocks))
+            {
+                stats.RecoveryBlockCount = recoveryBlocks;
+                found = true;
+            }
+            else if ((match = CreateRecoveryFilesRegex.Match(line)).Success &&
+                     int.TryParse(match.Groups["count"].Value, out var recoveryFiles))
+            {
+                stats.RecoveryFileCount = recoveryFiles;
+                found = true;
+            }
+        }
+
+        return found ? stats : null;
+    }
 
     // ---------- Verify / repair report parsing ----------
 

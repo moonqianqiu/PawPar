@@ -31,6 +31,8 @@ public partial class MainWindow : Window
         bool DeleteVolumes,
         bool UseRecycleBin);
 
+    private sealed record CreateRunContext(long SourceBytes);
+
     private readonly AppSettings _settings;
     private readonly ObservableCollection<TargetEntry> _entries = new();
     private readonly Par2Runner _runner = new();
@@ -40,6 +42,8 @@ public partial class MainWindow : Window
     private bool _settingOutputPath;
     private bool _outputPathEdited;
     private bool _syncingNumbers;
+    private int _runGeneration;
+    private int _activeRunGeneration;
     private int _mode;
     private string _lastPar2Path = "";
     private string _backendVersion = "";
@@ -1018,9 +1022,7 @@ public partial class MainWindow : Window
         var blockSize = GetSelectedBlockSize();
         if (blockSize == 0)
         {
-            // par2cmdline default tries to keep the block count around 2000.
-            var perBlock = (totalSize + 1999) / 2000;
-            blockSize = Math.Max(4, ((perBlock + 3) / 4) * 4);
+            blockSize = ResolveAutoBlockSize(totalSize);
         }
 
         long sourceBlocks = 0;
@@ -1032,7 +1034,7 @@ public partial class MainWindow : Window
             }
         }
 
-        double recoveryBlocks = 0;
+        var recoveryBlocks = 0.0;
         var inputValid = true;
 
         if (PercentModeRadio.IsChecked == true)
@@ -1071,20 +1073,163 @@ public partial class MainWindow : Window
         }
 
         var recoveryBytes = (long)(recoveryBlocks * blockSize);
-        var volumePart = (SizingCombo.SelectedIndex, int.TryParse(RecoveryFilesBox.Text.Trim(), out var rf) && rf is >= 1 and <= 31)
-            switch
-            {
-                (2, _) => Loc.T("L.VolumeLimited"),
-                (_, true) => Loc.T("L.VolumeCount", rf, TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, rf)))),
-                _ => Loc.T("L.VolumeAuto")
-            };
+        var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
+        var recoveryBlockInt = Math.Max(1, (int)Math.Round(recoveryBlocks));
+        var recoveryFilesValid = int.TryParse(RecoveryFilesBox.Text.Trim(), out var requestedFiles) &&
+            requestedFiles is >= 1 and <= 31;
+        var effectiveRecoveryFiles = sizingIndex == 2
+            ? EstimateRecoveryFileCount(recoveryBlocks)
+            : recoveryFilesValid
+                ? Math.Min(requestedFiles, recoveryBlockInt)
+                : EstimateRecoveryFileCount(recoveryBlocks);
+
+        string volumePart;
+        if (sizingIndex == 2)
+        {
+            volumePart = Loc.T("L.VolumeLimited");
+        }
+        else if (recoveryFilesValid)
+        {
+            volumePart = Loc.T("L.VolumeCount", effectiveRecoveryFiles,
+                TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles))));
+        }
+        else
+        {
+            volumePart = Loc.T("L.VolumeAuto");
+        }
+
+        var efficiency = EstimateEfficiency(
+            totalSize, sourceBlocks, recoveryBlocks, blockSize, files.Count, effectiveRecoveryFiles);
 
         EstimateText.Text = Loc.T("L.EstimateFormat",
             sourceBlocks.ToString("N0"),
             TargetEntry.FormatSize(blockSize),
             recoveryBlocks.ToString("N0"),
             TargetEntry.FormatSize(recoveryBytes),
-            volumePart);
+            volumePart,
+            Loc.T("L.EfficiencyEstimate", efficiency));
+    }
+
+    private static long ResolveAutoBlockSize(long totalSize)
+    {
+        // par2cmdline default tries to keep the block count around 2000.
+        var perBlock = (totalSize + 1999) / 2000;
+        return Math.Max(4, ((perBlock + 3) / 4) * 4);
+    }
+
+    private static int EstimateRecoveryFileCount(double recoveryBlocks)
+    {
+        var blocks = Math.Max(1, (int)Math.Round(recoveryBlocks));
+        return Math.Max(1, (int)Math.Floor(Math.Log2(blocks)) + 1);
+    }
+
+    private static double EstimateEfficiency(
+        long totalSourceBytes,
+        long sourceBlocks,
+        double recoveryBlocks,
+        long blockSize,
+        int fileCount,
+        int recoveryFileCount)
+    {
+        if (totalSourceBytes <= 0 || sourceBlocks <= 0 || recoveryBlocks <= 0 || blockSize <= 0)
+        {
+            return 0;
+        }
+
+        // Effective recoverable data uses actual source bytes per block, accounting for block padding.
+        var effectiveRecoverableBytes = recoveryBlocks * totalSourceBytes / sourceBlocks;
+
+        // Approximate PAR2 packet overhead: file description, slice checksums, main packet, creator,
+        // recovery slice headers (64 + 4 bytes), and the critical packets bundled in each recovery volume.
+        var files = Math.Max(1, fileCount);
+        var fileDescriptionBytes = 128.0 * files;
+        var sliceChecksumBytes = 80.0 * files + sourceBlocks * 20.0;
+        var mainPacketBytes = 76.0 + 16.0 * files;
+        var creatorBytes = 108.0;
+        var criticalBytes = mainPacketBytes + fileDescriptionBytes + sliceChecksumBytes;
+        var mainIndexBytes = criticalBytes + creatorBytes;
+
+        // par2cmdline evenly splits recovery blocks across volumes, then stores each critical packet
+        // floor(log2(blocksInVolume)) + 1 times in that volume.
+        var volumeCount = Math.Max(1, recoveryFileCount);
+        var recoveryBlockInt = Math.Max(1, (int)Math.Round(recoveryBlocks));
+        var baseBlocks = recoveryBlockInt / volumeCount;
+        var remainder = recoveryBlockInt % volumeCount;
+        var volumeIndexBytes = creatorBytes * volumeCount;
+        for (var i = 0; i < volumeCount; i++)
+        {
+            var blocksInVolume = baseBlocks + (i < remainder ? 1 : 0);
+            if (blocksInVolume <= 0)
+            {
+                continue;
+            }
+
+            var copies = 0;
+            for (var t = blocksInVolume; t > 0; t >>= 1)
+            {
+                copies++;
+            }
+
+            volumeIndexBytes += criticalBytes * copies;
+        }
+
+        var totalPar2Bytes = recoveryBlocks * (blockSize + 68.0)
+            + mainIndexBytes
+            + volumeIndexBytes;
+
+        return totalPar2Bytes > 0
+            ? Math.Clamp(effectiveRecoverableBytes / totalPar2Bytes * 100.0, 0, 100)
+            : 0;
+    }
+
+    private static long GetPar2SetTotalBytes(string par2Path)
+    {
+        if (string.IsNullOrEmpty(par2Path))
+        {
+            return 0;
+        }
+
+        var directory = Path.GetDirectoryName(par2Path);
+        if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory))
+        {
+            return 0;
+        }
+
+        long total = 0;
+        try
+        {
+            if (File.Exists(par2Path))
+            {
+                total += new FileInfo(par2Path).Length;
+            }
+        }
+        catch
+        {
+            // Ignore unreadable files.
+        }
+
+        var baseName = Path.GetFileNameWithoutExtension(par2Path);
+        try
+        {
+            foreach (var volume in Directory.EnumerateFiles(
+                         directory, baseName + ".vol*.par2", SearchOption.TopDirectoryOnly))
+            {
+                try
+                {
+                    total += new FileInfo(volume).Length;
+                }
+                catch
+                {
+                    // Ignore unreadable files.
+                }
+            }
+        }
+        catch
+        {
+            // Ignore directory enumeration errors.
+        }
+
+        return total;
     }
 
     private void BrowseBaseDirButton_Click(object sender, RoutedEventArgs e)
@@ -1225,6 +1370,47 @@ public partial class MainWindow : Window
             return;
         }
 
+        long sourceBytes = 0;
+        long sourceBlocksForRun = 0;
+        var fileSizes = new List<long>(files.Count);
+        foreach (var file in files)
+        {
+            long length = 0;
+            try
+            {
+                length = new FileInfo(file).Length;
+            }
+            catch
+            {
+                // Ignore unreadable files.
+            }
+
+            fileSizes.Add(length);
+            sourceBytes += length;
+        }
+
+        var runBlockSize = GetSelectedBlockSize();
+        if (runBlockSize == 0)
+        {
+            runBlockSize = ResolveAutoBlockSize(sourceBytes);
+        }
+
+        foreach (var size in fileSizes)
+        {
+            if (size > 0)
+            {
+                sourceBlocksForRun += (size + runBlockSize - 1) / runBlockSize;
+            }
+        }
+
+        var expectedRecoveryBlocks = percentMode
+            ? (int)Math.Max(1, Math.Round(sourceBlocksForRun * redundancy / 100.0))
+            : recoveryBlockCount;
+        if (sizingIndex != 2 && recoveryFiles > 0)
+        {
+            recoveryFiles = Math.Min(recoveryFiles, Math.Max(1, expectedRecoveryBlocks));
+        }
+
         var customBase = BaseDirBox.Text.Trim().Trim('"');
         string? baseDir;
         if (customBase.Length > 0)
@@ -1328,7 +1514,7 @@ public partial class MainWindow : Window
             Arguments = args
         };
 
-        await ExecuteAsync(request);
+        await ExecuteAsync(request, new CreateRunContext(sourceBytes));
     }
 
     private static bool TryParseOptionalInt(string text, int min, int max, out int value, out string error)
@@ -1650,8 +1836,10 @@ public partial class MainWindow : Window
 
     // ---------- Task execution ----------
 
-    private async Task ExecuteAsync(Par2RunRequest request)
+    private async Task ExecuteAsync(Par2RunRequest request, CreateRunContext? createContext = null)
     {
+        var runGeneration = ++_runGeneration;
+        _activeRunGeneration = runGeneration;
         SetRunning(true);
         HideAllBanners();
         HideDragOverlay();
@@ -1697,8 +1885,20 @@ public partial class MainWindow : Window
         {
             result = await _runner.RunAsync(
                 request,
-                line => Dispatcher.BeginInvoke(new Action(() => AppendLog(line))),
-                progress => Dispatcher.BeginInvoke(new Action(() => ApplyProgress(progress))),
+                line => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (runGeneration == _runGeneration)
+                    {
+                        AppendLog(line);
+                    }
+                })),
+                progress => Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (runGeneration == _activeRunGeneration)
+                    {
+                        ApplyProgress(progress);
+                    }
+                })),
                 _cts.Token);
         }
         catch (Exception ex)
@@ -1711,9 +1911,12 @@ public partial class MainWindow : Window
             _cts = null;
         }
 
+        // Stop late progress callbacks from overwriting the final outcome.
+        _activeRunGeneration = 0;
+
         try
         {
-            ApplyOutcome(request.Operation, result, cleanupContext);
+            ApplyOutcome(request.Operation, result, cleanupContext, createContext);
         }
         finally
         {
@@ -1784,7 +1987,11 @@ public partial class MainWindow : Window
         LogTextBox.ScrollToEnd();
     }
 
-    private void ApplyOutcome(Par2Operation operation, Par2RunResult result, RepairCleanupContext? cleanupContext)
+    private void ApplyOutcome(
+        Par2Operation operation,
+        Par2RunResult result,
+        RepairCleanupContext? cleanupContext,
+        CreateRunContext? createContext = null)
     {
         var banner = operation switch
         {
@@ -1839,7 +2046,22 @@ public partial class MainWindow : Window
                     StatusText.Text = Loc.T("L.StatusCreateDone");
                     TaskProgress.Value = 100;
                     PercentText.Text = "100%";
-                    ShowBanner(banner, text, BannerKind.Success, Loc.T("L.CreateDoneBanner") + _lastPar2Path);
+                    var doneMessage = Loc.T("L.CreateDoneBanner") + _lastPar2Path;
+                    var stats = Par2OutputParser.ParseCreateStats(result.Log);
+                    if (createContext is not null && createContext.SourceBytes > 0 &&
+                        stats is { SourceBlockCount: > 0, RecoveryBlockCount: > 0 })
+                    {
+                        var totalPar2Bytes = GetPar2SetTotalBytes(_lastPar2Path);
+                        if (totalPar2Bytes > 0)
+                        {
+                            var effectiveBytes = stats.RecoveryBlockCount *
+                                ((double)createContext.SourceBytes / stats.SourceBlockCount);
+                            var efficiency = Math.Clamp(effectiveBytes / totalPar2Bytes * 100.0, 0, 100);
+                            doneMessage = Loc.T("L.CreateDoneBannerWithEfficiency", efficiency, _lastPar2Path);
+                        }
+                    }
+
+                    ShowBanner(banner, text, BannerKind.Success, doneMessage);
                     VerifyCreatedButton.Visibility = Visibility.Visible;
                 }
                 else

@@ -5,11 +5,15 @@ namespace PawPar.Services;
 
 public sealed class AppSettings
 {
+    public const int CurrentVersion = 2;
+    public const int DefaultRecoveryFileCount = 4;
+
+    public int SettingsVersion { get; set; }
     public string Theme { get; set; } = "System";
     public string LastDirectory { get; set; } = "";
     public int Redundancy { get; set; } = 10;
     public int BlockSizeIndex { get; set; } = 0;
-    public int RecoveryFileCount { get; set; } = 0;
+    public int RecoveryFileCount { get; set; } = DefaultRecoveryFileCount;
     public string Language { get; set; } = "zh";
     public bool CleanupBackups { get; set; }
     public bool CleanupRecoveryVolumes { get; set; }
@@ -67,7 +71,19 @@ public static class SettingsService
             if (File.Exists(path))
             {
                 var json = File.ReadAllText(path).TrimStart('\uFEFF');
-                return JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
+                var settings = JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
+                if (settings.SettingsVersion < AppSettings.CurrentVersion)
+                {
+                    // Version 1 left recovery file count empty (0) by default; new default is 4.
+                    if (settings.RecoveryFileCount == 0)
+                    {
+                        settings.RecoveryFileCount = AppSettings.DefaultRecoveryFileCount;
+                    }
+
+                    settings.SettingsVersion = AppSettings.CurrentVersion;
+                }
+
+                return settings;
             }
         }
         catch
@@ -84,6 +100,7 @@ public static class SettingsService
         {
             var directory = SettingsDirectory;
             Directory.CreateDirectory(directory);
+            settings.SettingsVersion = AppSettings.CurrentVersion;
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, Options));
         }
         catch
