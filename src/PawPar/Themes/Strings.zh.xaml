@@ -15,7 +15,7 @@
     <sys:String x:Key="L.BackendPrefix">后端：</sys:String>
 
     <!-- Create page -->
-    <sys:String x:Key="L.CreateSubtitle">选择要保护的文件或文件夹，设置冗余后加入队列，再到「队列」页开始生成 PAR2 恢复卷。</sys:String>
+    <sys:String x:Key="L.CreateSubtitle">选择要保护的文件或文件夹并设置冗余；「立即执行」马上生成，「加入队列」则留到队列页与其他任务一起运行。</sys:String>
     <sys:String x:Key="L.AddFiles">添加文件</sys:String>
     <sys:String x:Key="L.AddFolder">添加文件夹</sys:String>
     <sys:String x:Key="L.Remove">移除</sys:String>
@@ -69,15 +69,18 @@
     <sys:String x:Key="L.EfficiencyEstimate">效率约 {0:0.#}%（按包开销估算）</sys:String>
 
     <!-- Verify / repair page -->
-    <sys:String x:Key="L.VerifySubtitle">添加已有的 .par2 恢复卷（可多选或扫描文件夹），加入队列后先校验；发现损坏时可查看结果并立即修复。</sys:String>
+    <sys:String x:Key="L.VerifySubtitle">添加已有的 .par2 恢复卷（可多选或扫描文件夹），「立即执行」马上校验，或「加入队列」稍后运行；损坏时可手动修复，也可勾选自动修复。</sys:String>
     <sys:String x:Key="L.VerifyEmptyHint">通过上方按钮或拖入添加 .par2 文件 / 文件夹</sys:String>
     <sys:String x:Key="L.VerifyListHint">校验只会读取文件，不会改动数据。可为多个 .par2 批量加入校验；扫描文件夹时只取主 .par2，自动忽略 .vol*.par2 分卷。</sys:String>
     <sys:String x:Key="L.VerifyEnqueue">加入队列</sys:String>
-    <sys:String x:Key="L.RepairNow">立即修复</sys:String>
+    <sys:String x:Key="L.RunNow">立即执行</sys:String>
+    <sys:String x:Key="L.VerifyAutoRepair">损坏时自动修复</sys:String>
+    <sys:String x:Key="L.TipVerifyAutoRepair">校验发现可修复的损坏时，自动追加修复任务并紧随该次校验执行</sys:String>
 
     <!-- Queue page -->
     <sys:String x:Key="L.QueueSubtitle">按顺序逐个执行创建、校验与修复任务；选中已完成的任务可查看结果详情。</sys:String>
     <sys:String x:Key="L.StartQueue">开始队列</sys:String>
+    <sys:String x:Key="L.RepairSelected">修复选中项</sys:String>
     <sys:String x:Key="L.ClearFinished">清空已完成</sys:String>
     <sys:String x:Key="L.QueueEmpty">队列为空。先到「创建恢复卷」或「校验修复」页把任务加入队列。</sys:String>
     <sys:String x:Key="L.QColKind">类型</sys:String>
@@ -140,7 +143,7 @@
     <sys:String x:Key="L.KeyAddFolder">添加文件夹（创建页）/ 扫描 .par2 文件夹（校验修复页）</sys:String>
     <sys:String x:Key="L.KeyDelete">移除选中的项（创建列表 / 校验目标 / 队列）</sys:String>
     <sys:String x:Key="L.KeySwitchPages">切换到 创建 / 校验修复 / 队列 / 设置</sys:String>
-    <sys:String x:Key="L.KeyStartTask">执行当前页面的主操作（加入队列 / 开始队列）</sys:String>
+    <sys:String x:Key="L.KeyStartTask">执行当前页面的主操作（立即执行 / 开始队列）</sys:String>
     <sys:String x:Key="L.KeyCancelTask">取消正在运行的任务</sys:String>
 
     <!-- Verify/repair result view -->

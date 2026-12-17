@@ -401,10 +401,10 @@ public partial class MainWindow : Window
             switch (_mode)
             {
                 case 0:
-                    CreateStartButton_Click(this, new RoutedEventArgs());
+                    CreateRunButton_Click(this, new RoutedEventArgs());
                     break;
                 case 1:
-                    VerifyEnqueueButton_Click(this, new RoutedEventArgs());
+                    VerifyRunButton_Click(this, new RoutedEventArgs());
                     break;
                 case 2:
                     if (StartQueueButton.IsEnabled)
@@ -1191,7 +1191,11 @@ public partial class MainWindow : Window
 
     // ---------- Create ----------
 
-    private void CreateStartButton_Click(object sender, RoutedEventArgs e)
+    private void CreateRunButton_Click(object sender, RoutedEventArgs e) => SubmitCreate(true);
+
+    private void CreateQueueButton_Click(object sender, RoutedEventArgs e) => SubmitCreate(false);
+
+    private void SubmitCreate(bool runNow)
     {
         if (_running)
         {
@@ -1473,14 +1477,26 @@ public partial class MainWindow : Window
             Arguments = args
         };
 
-        _queue.Add(new QueueTask
+        var task = new QueueTask
         {
             Kind = QueueTaskKind.Create,
             Request = request,
             Par2Path = outputFull,
             Title = Path.GetFileName(outputFull),
             SourceBytes = sourceBytes
-        });
+        };
+
+        if (runNow)
+        {
+            InsertPendingTaskFirst(task);
+            QueueNav.IsChecked = true;
+            UpdateQueueControls();
+            UpdateQueueNavText();
+            _ = RunTasksAsync(new[] { task });
+            return;
+        }
+
+        _queue.Add(task);
 
         var outputName = Path.GetFileName(outputFull);
         var pending = CountPendingTasks();
@@ -1807,7 +1823,11 @@ public partial class MainWindow : Window
         RefreshVerifyTargets();
     }
 
-    private void VerifyEnqueueButton_Click(object sender, RoutedEventArgs e)
+    private void VerifyRunButton_Click(object sender, RoutedEventArgs e) => SubmitVerify(true);
+
+    private void VerifyQueueButton_Click(object sender, RoutedEventArgs e) => SubmitVerify(false);
+
+    private void SubmitVerify(bool runNow)
     {
         if (_running)
         {
@@ -1826,7 +1846,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        var added = 0;
+        var autoRepair = VerifyAutoRepairCheck.IsChecked == true;
+        var batch = new List<QueueTask>();
         var missing = 0;
         foreach (var target in _verifyTargets.ToList())
         {
@@ -1837,7 +1858,7 @@ public partial class MainWindow : Window
                 continue;
             }
 
-            _queue.Add(new QueueTask
+            batch.Add(new QueueTask
             {
                 Kind = QueueTaskKind.Verify,
                 Request = new Par2RunRequest
@@ -1848,22 +1869,38 @@ public partial class MainWindow : Window
                     Arguments = new List<string> { "verify", "--", Path.GetFileName(target.FullPath) }
                 },
                 Par2Path = target.FullPath,
-                Title = target.Name
+                Title = target.Name,
+                AutoRepair = autoRepair
             });
 
             _verifyTargets.Remove(target);
-            added++;
         }
 
         RefreshVerifyTargets();
-        UpdateQueueControls();
-        UpdateQueueNavText();
 
-        if (added == 0)
+        if (batch.Count == 0)
         {
             ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Error, Loc.T("L.ErrPar2NotFound"));
             return;
         }
+
+        if (runNow)
+        {
+            InsertPendingBatchFirst(batch);
+            QueueNav.IsChecked = true;
+            UpdateQueueControls();
+            UpdateQueueNavText();
+            _ = RunTasksAsync(batch);
+            return;
+        }
+
+        foreach (var task in batch)
+        {
+            _queue.Add(task);
+        }
+
+        UpdateQueueControls();
+        UpdateQueueNavText();
 
         if (missing > 0)
         {
@@ -1872,8 +1909,85 @@ public partial class MainWindow : Window
         else
         {
             var pending = CountPendingTasks();
-            ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Success, Loc.T("L.VerifyQueuedBanner", added, pending));
+            ShowBanner(VerifyBanner, VerifyBannerText, BannerKind.Success, Loc.T("L.VerifyQueuedBanner", batch.Count, pending));
         }
+    }
+
+    private void InsertPendingTaskFirst(QueueTask task)
+    {
+        var index = -1;
+        for (var i = 0; i < _queue.Count; i++)
+        {
+            if (_queue[i].State == QueueTaskState.Pending)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index >= 0)
+        {
+            _queue.Insert(index, task);
+        }
+        else
+        {
+            _queue.Add(task);
+        }
+    }
+
+    private void InsertPendingBatchFirst(IReadOnlyList<QueueTask> tasks)
+    {
+        var index = -1;
+        for (var i = 0; i < _queue.Count; i++)
+        {
+            if (_queue[i].State == QueueTaskState.Pending)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        if (index < 0)
+        {
+            foreach (var task in tasks)
+            {
+                _queue.Add(task);
+            }
+        }
+        else
+        {
+            for (var i = 0; i < tasks.Count; i++)
+            {
+                _queue.Insert(index + i, tasks[i]);
+            }
+        }
+    }
+
+    /// <summary>Build a repair task for a damaged verify result and place it as the next pending task.</summary>
+    private QueueTask? TryCreateRepairTask(QueueTask source)
+    {
+        var directory = Path.GetDirectoryName(source.Par2Path);
+        if (string.IsNullOrEmpty(directory) || !File.Exists(source.Par2Path))
+        {
+            return null;
+        }
+
+        var repair = new QueueTask
+        {
+            Kind = QueueTaskKind.Repair,
+            Request = new Par2RunRequest
+            {
+                Operation = Par2Operation.Repair,
+                BackendPath = BackendLocator.Par2Path,
+                WorkingDirectory = directory,
+                Arguments = new List<string> { "repair", "--", Path.GetFileName(source.Par2Path) }
+            },
+            Par2Path = source.Par2Path,
+            Title = source.Title
+        };
+
+        InsertPendingTaskFirst(repair);
+        return repair;
     }
 
     // ---------- Queue page ----------
@@ -1911,7 +2025,6 @@ public partial class MainWindow : Window
             selected is { Kind: QueueTaskKind.Verify, State: QueueTaskState.Warning } &&
             !string.IsNullOrEmpty(selected.Par2Path) &&
             File.Exists(selected.Par2Path);
-        QueueRepairNowButton.Visibility = canRepair ? Visibility.Visible : Visibility.Collapsed;
         QueueRepairNowButton.IsEnabled = canRepair;
     }
 
@@ -1991,56 +2104,25 @@ public partial class MainWindow : Window
             return;
         }
 
-        var directory = Path.GetDirectoryName(source.Par2Path);
-        if (string.IsNullOrEmpty(directory) || !File.Exists(source.Par2Path))
+        var repair = TryCreateRepairTask(source);
+        if (repair is null)
         {
             return;
-        }
-
-        var repair = new QueueTask
-        {
-            Kind = QueueTaskKind.Repair,
-            Request = new Par2RunRequest
-            {
-                Operation = Par2Operation.Repair,
-                BackendPath = BackendLocator.Par2Path,
-                WorkingDirectory = directory,
-                Arguments = new List<string> { "repair", "--", Path.GetFileName(source.Par2Path) }
-            },
-            Par2Path = source.Par2Path,
-            Title = source.Title
-        };
-
-        var index = -1;
-        for (var i = 0; i < _queue.Count; i++)
-        {
-            if (_queue[i].State == QueueTaskState.Pending)
-            {
-                index = i;
-                break;
-            }
-        }
-
-        if (index >= 0)
-        {
-            _queue.Insert(index, repair);
-        }
-        else
-        {
-            _queue.Add(repair);
         }
 
         QueueListView.SelectedItem = repair;
         QueueListView.ScrollIntoView(repair);
         UpdateQueueControls();
         UpdateQueueNavText();
-        _ = StartQueueAsync();
+        _ = RunTasksAsync(new[] { repair });
     }
 
     private void StartQueueButton_Click(object sender, RoutedEventArgs e)
     {
         _ = StartQueueAsync();
     }
+
+    private sealed record TaskRunOutcome(bool Canceled, QueueTask? FollowUp);
 
     private async Task StartQueueAsync()
     {
@@ -2068,10 +2150,62 @@ public partial class MainWindow : Window
 
                 QueueListView.SelectedItem = task;
                 QueueListView.ScrollIntoView(task);
-                var canceled = await ExecuteTaskAsync(task);
-                if (canceled)
+                var outcome = await ExecuteTaskAsync(task);
+                if (outcome.Canceled)
                 {
                     break;
+                }
+            }
+        }
+        finally
+        {
+            _queueLoopActive = false;
+            UpdateQueueControls();
+            UpdateQueueNavText();
+        }
+    }
+
+    /// <summary>
+    /// Run only the given tasks (used by "run now" / "repair selected"); other waiting
+    /// queue tasks stay pending. Auto-repair tasks land at the front of the local order.
+    /// </summary>
+    private async Task RunTasksAsync(IReadOnlyList<QueueTask> tasks)
+    {
+        if (_running || _queueLoopActive || tasks.Count == 0)
+        {
+            UpdateQueueControls();
+            return;
+        }
+
+        _queueLoopActive = true;
+        try
+        {
+            var pending = new Queue<QueueTask>(tasks);
+            while (pending.Count > 0)
+            {
+                var task = pending.Dequeue();
+                if (task.State != QueueTaskState.Pending || !_queue.Contains(task))
+                {
+                    continue;
+                }
+
+                QueueListView.SelectedItem = task;
+                QueueListView.ScrollIntoView(task);
+                var outcome = await ExecuteTaskAsync(task);
+                if (outcome.Canceled)
+                {
+                    break;
+                }
+
+                if (outcome.FollowUp is { State: QueueTaskState.Pending } followUp && _queue.Contains(followUp))
+                {
+                    var rest = pending.ToArray();
+                    pending.Clear();
+                    pending.Enqueue(followUp);
+                    foreach (var item in rest)
+                    {
+                        pending.Enqueue(item);
+                    }
                 }
             }
         }
@@ -2118,7 +2252,7 @@ public partial class MainWindow : Window
 
     // ---------- Task execution ----------
 
-    private async Task<bool> ExecuteTaskAsync(QueueTask task)
+    private async Task<TaskRunOutcome> ExecuteTaskAsync(QueueTask task)
     {
         var request = task.Request;
         var operation = request.Operation;
@@ -2135,7 +2269,6 @@ public partial class MainWindow : Window
         HideDragOverlay();
         VerifyCreatedButton.Visibility = Visibility.Collapsed;
         QueueResultView.Clear();
-        QueueRepairNowButton.Visibility = Visibility.Collapsed;
 
         SetLogVisible(false);
         LogTextBox.Clear();
@@ -2197,9 +2330,10 @@ public partial class MainWindow : Window
         // Stop late progress callbacks from overwriting the final outcome.
         _activeRunGeneration = 0;
 
+        QueueTask? followUp = null;
         try
         {
-            ApplyTaskOutcome(task, result, cleanupContext);
+            followUp = ApplyTaskOutcome(task, result, cleanupContext);
         }
         finally
         {
@@ -2209,20 +2343,23 @@ public partial class MainWindow : Window
             ShowSelectedQueueDetail();
         }
 
-        return result.Canceled || task.State == QueueTaskState.Canceled;
+        return new TaskRunOutcome(result.Canceled || task.State == QueueTaskState.Canceled, followUp);
     }
 
     private void SetRunning(bool running)
     {
         _running = running;
 
-        CreateStartButton.IsEnabled = !running;
+        CreateRunButton.IsEnabled = !running;
+        CreateQueueButton.IsEnabled = !running;
         AddFilesButton.IsEnabled = !running;
         AddFolderButton.IsEnabled = !running;
         BrowseOutputButton.IsEnabled = !running;
         VerifyAddFilesButton.IsEnabled = !running;
         VerifyAddFolderButton.IsEnabled = !running;
-        VerifyEnqueueButton.IsEnabled = !running;
+        VerifyQueueButton.IsEnabled = !running;
+        VerifyRunButton.IsEnabled = !running;
+        VerifyAutoRepairCheck.IsEnabled = !running;
         CreateNav.IsEnabled = !running;
         VerifyNav.IsEnabled = !running;
         QueueNav.IsEnabled = !running;
@@ -2280,8 +2417,9 @@ public partial class MainWindow : Window
         LogTextBox.ScrollToEnd();
     }
 
-    private void ApplyTaskOutcome(QueueTask task, Par2RunResult result, RepairCleanupContext? cleanupContext)
+    private QueueTask? ApplyTaskOutcome(QueueTask task, Par2RunResult result, RepairCleanupContext? cleanupContext)
     {
+        QueueTask? followUp = null;
         TaskProgress.IsIndeterminate = false;
         task.ExitCode = result.Canceled ? null : result.ExitCode;
 
@@ -2290,7 +2428,7 @@ public partial class MainWindow : Window
             task.SetState(QueueTaskState.Canceled, "L.QStatusCanceled");
             task.SetDetailText("");
             StatusText.Text = Loc.T("L.StatusCanceled");
-            return;
+            return null;
         }
 
         if (!string.IsNullOrEmpty(result.Error))
@@ -2300,7 +2438,7 @@ public partial class MainWindow : Window
             StatusText.Text = Loc.T("L.StatusStartFailed");
             SetLogVisible(true);
             AppendLog(Loc.T("L.ErrBackendStart") + result.Error);
-            return;
+            return null;
         }
 
         VerifyReport? report = null;
@@ -2387,6 +2525,11 @@ public partial class MainWindow : Window
                     task.SetDetailKey("L.QDetailExitCode", result.ExitCode);
                 }
 
+                if (result.ExitCode == 1 && task.AutoRepair)
+                {
+                    followUp = TryCreateRepairTask(task);
+                }
+
                 break;
 
             case QueueTaskKind.Repair:
@@ -2430,6 +2573,8 @@ public partial class MainWindow : Window
         {
             ShowSelectedQueueDetail();
         }
+
+        return followUp;
     }
 
     private static string RunPostRepairCleanup(RepairCleanupContext context, VerifyReport report)

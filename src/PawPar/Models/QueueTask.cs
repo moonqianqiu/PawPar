@@ -41,6 +41,9 @@ public sealed class QueueTask : INotifyPropertyChanged
     public string Title { get; init; } = "";
     public long SourceBytes { get; init; }
 
+    /// <summary>For Verify tasks: append a repair task automatically when repairable damage is found.</summary>
+    public bool AutoRepair { get; init; }
+
     public VerifyReport? Report { get; set; }
     public int? ExitCode { get; set; }
 

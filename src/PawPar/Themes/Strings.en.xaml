@@ -15,7 +15,7 @@
     <sys:String x:Key="L.BackendPrefix">Backend: </sys:String>
 
     <!-- Create page -->
-    <sys:String x:Key="L.CreateSubtitle">Choose files or folders to protect, set redundancy, add the task to the queue, then start it on the Queue page.</sys:String>
+    <sys:String x:Key="L.CreateSubtitle">Choose files or folders to protect and set redundancy; "Run now" creates the set immediately, while "Add to queue" keeps it for the Queue page.</sys:String>
     <sys:String x:Key="L.AddFiles">Add files</sys:String>
     <sys:String x:Key="L.AddFolder">Add folder</sys:String>
     <sys:String x:Key="L.Remove">Remove</sys:String>
@@ -69,15 +69,18 @@
     <sys:String x:Key="L.EfficiencyEstimate">efficiency ~{0:0.#}% (est. packet overhead)</sys:String>
 
     <!-- Verify / repair page -->
-    <sys:String x:Key="L.VerifySubtitle">Add existing .par2 recovery sets (multi-select or scan folders), enqueue them to verify first, then repair right away if damage is found.</sys:String>
+    <sys:String x:Key="L.VerifySubtitle">Add existing .par2 recovery sets (multi-select or scan folders); "Run now" verifies immediately, or "Add to queue" runs them later. Damaged files can be repaired manually or automatically.</sys:String>
     <sys:String x:Key="L.VerifyEmptyHint">Use the buttons above or drop .par2 files / folders here</sys:String>
     <sys:String x:Key="L.VerifyListHint">Verification only reads files and never changes data. Enqueue several .par2 files at once; folder scanning picks main .par2 files only and skips .vol*.par2 volumes.</sys:String>
     <sys:String x:Key="L.VerifyEnqueue">Add to queue</sys:String>
-    <sys:String x:Key="L.RepairNow">Repair now</sys:String>
+    <sys:String x:Key="L.RunNow">Run now</sys:String>
+    <sys:String x:Key="L.VerifyAutoRepair">Auto-repair if damaged</sys:String>
+    <sys:String x:Key="L.TipVerifyAutoRepair">When verification finds repairable damage, a repair task is added automatically and runs right after that verification</sys:String>
 
     <!-- Queue page -->
     <sys:String x:Key="L.QueueSubtitle">Run create, verify and repair tasks one at a time in order. Select a finished task to see its result details.</sys:String>
     <sys:String x:Key="L.StartQueue">Start queue</sys:String>
+    <sys:String x:Key="L.RepairSelected">Repair selected</sys:String>
     <sys:String x:Key="L.ClearFinished">Clear finished</sys:String>
     <sys:String x:Key="L.QueueEmpty">The queue is empty. Add tasks from the Create or Verify &amp; repair page first.</sys:String>
     <sys:String x:Key="L.QColKind">Kind</sys:String>
@@ -140,7 +143,7 @@
     <sys:String x:Key="L.KeyAddFolder">Add folder (Create) / scan .par2 folder (Verify &amp; repair)</sys:String>
     <sys:String x:Key="L.KeyDelete">Remove selected item (Create list / verify targets / queue)</sys:String>
     <sys:String x:Key="L.KeySwitchPages">Switch to Create / Verify &amp; repair / Queue / Settings</sys:String>
-    <sys:String x:Key="L.KeyStartTask">Run the current page's main action (add to queue / start queue)</sys:String>
+    <sys:String x:Key="L.KeyStartTask">Run the current page's main action (run now / start queue)</sys:String>
     <sys:String x:Key="L.KeyCancelTask">Cancel the running task</sys:String>
 
     <!-- Verify/repair result view -->
