@@ -10,6 +10,7 @@
 
 ```
 assets/backend/       捆绑的 par2cmdline 后端（GPLv2）与许可证
+assets/icon/          应用图标矢量源文件
 doc/                  功能文档与界面截图
 .github/workflows/    CI 构建检查与 tag 自动发布工作流
 Directory.Build.props 将 bin / obj 统一重定向到根目录 artifacts/

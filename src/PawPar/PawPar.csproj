@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\PawPar.ico" />
+    <Resource Include="Assets\PawPar.png" />
   </ItemGroup>
 
   <ItemGroup>
