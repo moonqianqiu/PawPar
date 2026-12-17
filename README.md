@@ -1,6 +1,6 @@
 # PawPar 🐾
 
-PawPar 是一个面向 Windows 的现代化 PAR2 恢复工具图形界面，基于 **WPF + .NET 10**，使用系统内置的 Win11 Fluent 主题，并通过捆绑的 [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo) 提供创建、校验与修复能力。
+PawPar 是一个面向 Windows 的现代化 PAR2 恢复工具图形界面，基于 **WPF + .NET 10**，使用系统内置的 Win11 Fluent 主题，并通过捆绑的 [par2cmdline](https://github.com/Parchive/par2cmdline) 提供创建、校验与修复能力。
 
 ## 功能
 
@@ -40,7 +40,7 @@ artifacts/obj/PawPar/<Configuration>/   中间文件
 dotnet build src\PawPar\PawPar.csproj -c Release -r win-x64
 ```
 
-输出位于 `artifacts\bin\PawPar\release_win-x64\`，可直接运行其中的 `PawPar.exe`（同目录的 `backend\par2.exe` 为 par2cmdline-turbo 1.5.0）。`artifacts/` 已在 `.gitignore` 中忽略，仓库根目录不再生成 `publish/`。
+输出位于 `artifacts\bin\PawPar\release_win-x64\`，可直接运行其中的 `PawPar.exe`（同目录的 `backend\par2.exe` 为 par2cmdline 2.0.0）。`artifacts/` 已在 `.gitignore` 中忽略，仓库根目录不再生成 `publish/`。
 
 ## 下载版本与发布
 
@@ -80,7 +80,7 @@ PawPar.exe "D:\data\project"
 ## 目录结构
 
 ```
-assets/backend/       捆绑的 par2cmdline-turbo 后端（GPLv2）与许可证
+assets/backend/       捆绑的 par2cmdline 后端（GPLv2）与许可证
 .github/workflows/    CI 构建检查与 tag 自动发布工作流
 Directory.Build.props 将 bin / obj 统一重定向到根目录 artifacts/
 src/PawPar/           WPF 应用源码
@@ -95,8 +95,8 @@ src/PawPar/           WPF 应用源码
 
 PawPar 自身源码采用 [Mozilla Public License 2.0 (MPL-2.0)](LICENSE)。
 
-程序捆绑的 [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo) v1.5.0 是独立的第三方可执行程序，仍遵循其自身的 GPL-2.0 许可证，详见 `THIRD-PARTY-NOTICES.md` 与 `assets/backend/COPYING`。
+程序捆绑的 [par2cmdline](https://github.com/Parchive/par2cmdline) v2.0.0 是独立的第三方可执行程序，仍遵循其自身的 GPL-2.0 许可证，详见 `THIRD-PARTY-NOTICES.md` 与 `assets/backend/COPYING`。
 
 ## 第三方组件
 
-本程序捆绑 [par2cmdline-turbo](https://github.com/animetosho/par2cmdline-turbo) v1.5.0（GPL-2.0），详见 `THIRD-PARTY-NOTICES.md` 与 `assets/backend/COPYING`。
+本程序捆绑 [par2cmdline](https://github.com/Parchive/par2cmdline) v2.0.0（GPL-2.0），详见 `THIRD-PARTY-NOTICES.md` 与 `assets/backend/COPYING`。

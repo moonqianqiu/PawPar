@@ -12,7 +12,7 @@
     <Version>0.1.0</Version>
     <AssemblyTitle>PawPar</AssemblyTitle>
     <Product>PawPar</Product>
-    <Description>Modern Windows GUI for PAR2 parity files, powered by par2cmdline-turbo.</Description>
+    <Description>Modern Windows GUI for PAR2 parity files, powered by par2cmdline.</Description>
     <PackageLicenseExpression>MPL-2.0</PackageLicenseExpression>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>embedded</DebugType>
