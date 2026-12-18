@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace PawPar.Services;
 
 public enum VolumeSizingMode
@@ -6,6 +8,19 @@ public enum VolumeSizingMode
     Uniform = 1,
     Limited = 2
 }
+
+public enum LimitedVolumePlanError
+{
+    None = 0,
+    LimitTooSmall = 1,
+    TooManyVolumes = 2
+}
+
+public sealed record LimitedVolumePlan(
+    int[] VolumeBlocks,
+    bool UsesUniformLayout,
+    int RequiredVolumes,
+    LimitedVolumePlanError Error);
 
 /// <summary>
 /// Pure planning helpers for automatic block size and recovery-volume selection.
@@ -16,6 +31,7 @@ public static class CreatePlanResolver
     public const int MaxRecoveryBlocks = 32768;
     public const int MaxAutoRecoveryFiles = 4;
     public const int MinBlocksPerAutoVolume = 16;
+    public const int MaxUniformRecoveryFiles = 31;
     public const double MaxAutoVolumeEfficiencyLoss = 3.0;
 
     public static int ComputeRedundancyRecoveryBlocks(int sourceBlocks, int redundancy)
@@ -100,6 +116,207 @@ public static class CreatePlanResolver
 
     public static int GetLimitedRecoveryFileCount(int recoveryBlocks, int largestSourceBlocks) =>
         GetLimitedVolumeBlocks(recoveryBlocks, largestSourceBlocks).Length;
+
+    /// <summary>
+    /// Sums the padded byte length of each stored source file name. PAR2 stores one
+    /// null-terminated UTF-8 description name per source file, padded to 4 bytes.
+    /// </summary>
+    public static long EstimatePaddedFileNameBytes(IEnumerable<string> relativeFileNames)
+    {
+        long total = 0;
+        foreach (var name in relativeFileNames)
+        {
+            var bytes = Encoding.UTF8.GetByteCount(name) + 1L;
+            total += (bytes + 3) & ~3L;
+        }
+
+        return total;
+    }
+
+    /// <summary>
+    /// Sums the extra Unicode filename packet bytes par2cmdline writes for non-ASCII names.
+    /// </summary>
+    public static long EstimateUnicodeFileNameBytes(IEnumerable<string> relativeFileNames)
+    {
+        long total = 0;
+        foreach (var name in relativeFileNames)
+        {
+            if (IsAscii(name))
+            {
+                continue;
+            }
+
+            var utf16Bytes = Encoding.Unicode.GetByteCount(name);
+            total += 80 + ((utf16Bytes + 3) & ~3L);
+        }
+
+        return total;
+    }
+
+    private static bool IsAscii(string value)
+    {
+        foreach (var ch in value)
+        {
+            if (ch > 0x7F)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Estimates the on-disk size of one recovery volume, including recovery slice headers,
+    /// repeated critical packets, Unicode filename packets, and a 64-byte safety margin over the creator packet.
+    /// </summary>
+    public static long EstimateVolumeFileBytes(
+        int blocksInVolume,
+        long blockSize,
+        int sourceBlocks,
+        IReadOnlyList<string> relativeFileNames)
+    {
+        return EstimateVolumeFileBytesCore(
+            blocksInVolume,
+            blockSize,
+            sourceBlocks,
+            Math.Max(1, relativeFileNames.Count),
+            EstimatePaddedFileNameBytes(relativeFileNames),
+            EstimateUnicodeFileNameBytes(relativeFileNames));
+    }
+
+    private static long EstimateVolumeFileBytesCore(
+        int blocksInVolume,
+        long blockSize,
+        int sourceBlocks,
+        int fileCount,
+        long paddedFileNameBytes,
+        long unicodeFileNameBytes)
+    {
+        if (blocksInVolume <= 0 || blockSize <= 0 || sourceBlocks <= 0)
+        {
+            return 0;
+        }
+
+        var files = Math.Max(1, fileCount);
+        var criticalBytes = (76.0 + 16.0 * files)
+            + (120.0 * files + paddedFileNameBytes + unicodeFileNameBytes)
+            + (80.0 * files + sourceBlocks * 20.0);
+        var copies = 0;
+        for (var blocks = blocksInVolume; blocks > 0; blocks >>= 1)
+        {
+            copies++;
+        }
+
+        var bytes = blocksInVolume * (blockSize + 68.0)
+            + 168.0
+            + criticalBytes * copies;
+        return (long)Math.Ceiling(bytes);
+    }
+
+    /// <summary>Largest number of recovery blocks that fits a volume under the byte cap.</summary>
+    public static int ResolveMaxBlocksPerVolume(
+        long maxVolumeBytes,
+        long blockSize,
+        int sourceBlocks,
+        IReadOnlyList<string> relativeFileNames,
+        int upperBound)
+    {
+        var files = Math.Max(1, relativeFileNames.Count);
+        return ResolveMaxBlocksPerVolumeCore(
+            maxVolumeBytes,
+            blockSize,
+            sourceBlocks,
+            files,
+            EstimatePaddedFileNameBytes(relativeFileNames),
+            EstimateUnicodeFileNameBytes(relativeFileNames),
+            upperBound);
+    }
+
+    private static int ResolveMaxBlocksPerVolumeCore(
+        long maxVolumeBytes,
+        long blockSize,
+        int sourceBlocks,
+        int fileCount,
+        long paddedFileNameBytes,
+        long unicodeFileNameBytes,
+        int upperBound)
+    {
+        if (maxVolumeBytes <= 0 || blockSize <= 0 || sourceBlocks <= 0 || upperBound <= 0)
+        {
+            return 0;
+        }
+
+        if (EstimateVolumeFileBytesCore(
+                1, blockSize, sourceBlocks, fileCount, paddedFileNameBytes, unicodeFileNameBytes) > maxVolumeBytes)
+        {
+            return 0;
+        }
+
+        var low = 1;
+        var high = upperBound;
+        while (low < high)
+        {
+            var mid = low + (high - low + 1) / 2;
+            if (EstimateVolumeFileBytesCore(
+                    mid, blockSize, sourceBlocks, fileCount, paddedFileNameBytes, unicodeFileNameBytes) <= maxVolumeBytes)
+            {
+                low = mid;
+            }
+            else
+            {
+                high = mid - 1;
+            }
+        }
+
+        return low;
+    }
+
+    /// <summary>
+    /// Plans the limited scheme for an explicit byte cap. The cap keeps par2's native -l layout
+    /// when it already fits; otherwise it falls back to uniform -u -n volumes sized within the cap.
+    /// </summary>
+    public static LimitedVolumePlan ResolveLimitedVolumePlan(
+        int recoveryBlocks,
+        int largestSourceBlocks,
+        long blockSize,
+        int sourceBlocks,
+        IReadOnlyList<string> relativeFileNames,
+        long maxVolumeBytes)
+    {
+        var blocks = Math.Max(1, recoveryBlocks);
+        if (maxVolumeBytes <= 0 || blockSize <= 0 || sourceBlocks <= 0)
+        {
+            return new LimitedVolumePlan([], false, 0, LimitedVolumePlanError.LimitTooSmall);
+        }
+
+        var files = Math.Max(1, relativeFileNames.Count);
+        var paddedNameBytes = EstimatePaddedFileNameBytes(relativeFileNames);
+        var unicodeNameBytes = EstimateUnicodeFileNameBytes(relativeFileNames);
+        var limited = GetLimitedVolumeBlocks(blocks, Math.Max(1, largestSourceBlocks));
+        var limitedMaxBytes = EstimateVolumeFileBytesCore(
+            limited.Max(), blockSize, sourceBlocks, files, paddedNameBytes, unicodeNameBytes);
+        if (limitedMaxBytes <= maxVolumeBytes)
+        {
+            return new LimitedVolumePlan(limited, false, limited.Length, LimitedVolumePlanError.None);
+        }
+
+        var maxBlocks = ResolveMaxBlocksPerVolumeCore(
+            maxVolumeBytes, blockSize, sourceBlocks, files, paddedNameBytes, unicodeNameBytes, blocks);
+        if (maxBlocks <= 0)
+        {
+            return new LimitedVolumePlan([], true, 0, LimitedVolumePlanError.LimitTooSmall);
+        }
+
+        var requiredVolumes = (int)CeilDiv(blocks, maxBlocks);
+        if (requiredVolumes > MaxUniformRecoveryFiles)
+        {
+            return new LimitedVolumePlan([], true, requiredVolumes, LimitedVolumePlanError.TooManyVolumes);
+        }
+
+        var uniform = GetUniformVolumeBlocks(blocks, requiredVolumes);
+        return new LimitedVolumePlan(uniform, true, uniform.Length, LimitedVolumePlanError.None);
+    }
 
     public static long CountSourceBlocks(IReadOnlyList<long> fileSizes, long blockSize)
     {

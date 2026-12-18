@@ -295,4 +295,137 @@ public class CreatePlanResolverTests
         Assert.InRange(limited, 13, 15.5);
         Assert.True(limited < even - 3);
     }
+
+    [Fact]
+    public void EstimateVolumeFileBytes_IncreasesWithBlocks()
+    {
+        string[] names = ["a.bin", "b.bin"];
+        var oneBlock = CreatePlanResolver.EstimateVolumeFileBytes(1, 4096, 100, names);
+        var twoBlocks = CreatePlanResolver.EstimateVolumeFileBytes(2, 4096, 100, names);
+
+        Assert.True(oneBlock > 4096);
+        Assert.True(twoBlocks > oneBlock);
+        Assert.Equal(0, CreatePlanResolver.EstimateVolumeFileBytes(0, 4096, 100, names));
+    }
+
+    [Fact]
+    public void EstimateVolumeFileBytes_AccountsForPaddedNamesAndCreatorPacket()
+    {
+        var names = Enumerable.Range(0, 4)
+            .Select(i => $"source-file-with-a-somewhat-long-name-{i}.bin")
+            .ToArray();
+
+        Assert.Equal(176, CreatePlanResolver.EstimatePaddedFileNameBytes(names));
+        var estimate = CreatePlanResolver.EstimateVolumeFileBytes(13, 65536, 40, names);
+
+        // Real par2cmdline 2.0.0 output for these inputs is 860620 bytes; the estimate keeps
+        // a 64-byte safety margin so a cap is never undersized.
+        Assert.Equal(860684, estimate);
+    }
+
+    [Fact]
+    public void EstimateVolumeFileBytes_AccountsForUnicodeFileNamePackets()
+    {
+        string[] names =
+        [
+            "资料/子目录/很长的中文源文件名-用于测试描述包填充-零号.bin",
+            "资料/子目录/另一个很长的中文文件名-一号.bin",
+            "资料/说明文件-二号.bin"
+        ];
+
+        Assert.Equal(388, CreatePlanResolver.EstimateUnicodeFileNameBytes(names));
+        Assert.Equal(0, CreatePlanResolver.EstimateUnicodeFileNameBytes(["folder/a.bin"]));
+        var estimate = CreatePlanResolver.EstimateVolumeFileBytes(10, 65536, 29, names);
+
+        // Real par2cmdline 2.0.0 output for these inputs is 663632 bytes.
+        Assert.Equal(663696, estimate);
+    }
+
+    [Fact]
+    public void ResolveMaxBlocksPerVolume_FindsLargestFittingBlockCount()
+    {
+        const long blockSize = 1L << 20;
+        const int sourceBlocks = 1024;
+        string[] names = ["a.bin", "b.bin", "c.bin"];
+        var cap = CreatePlanResolver.EstimateVolumeFileBytes(4, blockSize, sourceBlocks, names);
+
+        Assert.Equal(4, CreatePlanResolver.ResolveMaxBlocksPerVolume(cap, blockSize, sourceBlocks, names, 100));
+        Assert.Equal(
+            0,
+            CreatePlanResolver.ResolveMaxBlocksPerVolume(
+                CreatePlanResolver.EstimateVolumeFileBytes(1, blockSize, sourceBlocks, names) - 1,
+                blockSize,
+                sourceBlocks,
+                names,
+                100));
+    }
+
+    [Fact]
+    public void ResolveLimitedVolumePlan_KeepsNativeLayoutWhenCapIsLarge()
+    {
+        const long blockSize = 1L << 20;
+        const int sourceBlocks = 1024;
+        string[] names = ["a.bin", "b.bin", "c.bin", "d.bin"];
+        const int recoveryBlocks = 200;
+        const int largestSourceBlocks = 100;
+
+        var plan = CreatePlanResolver.ResolveLimitedVolumePlan(
+            recoveryBlocks,
+            largestSourceBlocks,
+            blockSize,
+            sourceBlocks,
+            names,
+            1024L * 1024 * 1024);
+
+        Assert.Equal(LimitedVolumePlanError.None, plan.Error);
+        Assert.False(plan.UsesUniformLayout);
+        Assert.Equal(CreatePlanResolver.GetLimitedVolumeBlocks(recoveryBlocks, largestSourceBlocks), plan.VolumeBlocks);
+    }
+
+    [Fact]
+    public void ResolveLimitedVolumePlan_FallsBackToUniformVolumesWithinCap()
+    {
+        const long blockSize = 1L << 20;
+        const int sourceBlocks = 1024;
+        string[] names = ["a.bin", "b.bin", "c.bin", "d.bin"];
+        const int recoveryBlocks = 200;
+        const int largestSourceBlocks = 100;
+        var limited = CreatePlanResolver.GetLimitedVolumeBlocks(recoveryBlocks, largestSourceBlocks);
+        var cap = limited.Max(b => CreatePlanResolver.EstimateVolumeFileBytes(b, blockSize, sourceBlocks, names)) - 1;
+
+        var plan = CreatePlanResolver.ResolveLimitedVolumePlan(
+            recoveryBlocks,
+            largestSourceBlocks,
+            blockSize,
+            sourceBlocks,
+            names,
+            cap);
+
+        Assert.Equal(LimitedVolumePlanError.None, plan.Error);
+        Assert.True(plan.UsesUniformLayout);
+        Assert.InRange(plan.VolumeBlocks.Length, 2, CreatePlanResolver.MaxUniformRecoveryFiles);
+        Assert.Equal(recoveryBlocks, plan.VolumeBlocks.Sum());
+        Assert.All(
+            plan.VolumeBlocks,
+            blocks => Assert.True(
+                CreatePlanResolver.EstimateVolumeFileBytes(blocks, blockSize, sourceBlocks, names) <= cap));
+    }
+
+    [Fact]
+    public void ResolveLimitedVolumePlan_ReportsTooSmallAndTooManyVolumeErrors()
+    {
+        const long blockSize = 4096;
+        const int sourceBlocks = 32768;
+        string[] names = ["a.bin"];
+        var oneBlockBytes = CreatePlanResolver.EstimateVolumeFileBytes(1, blockSize, sourceBlocks, names);
+
+        var tooSmall = CreatePlanResolver.ResolveLimitedVolumePlan(
+            10, 100, blockSize, sourceBlocks, names, oneBlockBytes - 1);
+        Assert.Equal(LimitedVolumePlanError.LimitTooSmall, tooSmall.Error);
+
+        var tooMany = CreatePlanResolver.ResolveLimitedVolumePlan(
+            32768, 100, blockSize, sourceBlocks, names, oneBlockBytes);
+        Assert.Equal(LimitedVolumePlanError.TooManyVolumes, tooMany.Error);
+        Assert.Equal(32768, tooMany.RequiredVolumes);
+    }
 }

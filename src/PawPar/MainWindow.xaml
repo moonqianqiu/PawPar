@@ -192,6 +192,7 @@
                                            Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                                 <ToggleButton x:Name="AdvancedToggle" Grid.Column="1" Content="{DynamicResource L.AdvancedOptions}"
                                               Style="{StaticResource DisclosureToggleStyle}"
+                                              ToolTip="{DynamicResource L.TipAdvancedOptions}"
                                               Checked="AdvancedToggle_Changed" Unchecked="AdvancedToggle_Changed"/>
                             </Grid>
 
@@ -257,39 +258,56 @@
                                             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                                             CornerRadius="6" Visibility="Collapsed">
                                         <StackPanel>
-                                            <WrapPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Margin="0,0,8,0">
                                                     <TextBlock Text="{DynamicResource L.EstBlockSize}" Style="{StaticResource HintTextStyle}"/>
                                                     <TextBlock x:Name="EstBlockSizeText" Style="{StaticResource HintTextStyle}"
-                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                <StackPanel Grid.Column="1" Margin="0,0,8,0">
                                                     <TextBlock Text="{DynamicResource L.EstSourceBlocks}" Style="{StaticResource HintTextStyle}"/>
                                                     <TextBlock x:Name="EstSourceBlocksText" Style="{StaticResource HintTextStyle}"
-                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                <StackPanel Grid.Column="2" Margin="0,0,8,0">
                                                     <TextBlock Text="{DynamicResource L.EstRecoveryBlocks}" Style="{StaticResource HintTextStyle}"/>
                                                     <TextBlock x:Name="EstRecoveryBlocksText" Style="{StaticResource HintTextStyle}"
-                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                <StackPanel Grid.Column="3">
+                                                    <TextBlock Text="{DynamicResource L.EstRecoveryRatio}" Style="{StaticResource HintTextStyle}"/>
+                                                    <TextBlock x:Name="EstRecoveryRatioText" Style="{StaticResource HintTextStyle}"
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
                                                     <TextBlock Text="{DynamicResource L.EstRecoveryData}" Style="{StaticResource HintTextStyle}"/>
                                                     <TextBlock x:Name="EstRecoveryDataText" Style="{StaticResource HintTextStyle}"
-                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
                                                     <TextBlock Text="{DynamicResource L.EstRecoveryVolumes}" Style="{StaticResource HintTextStyle}"/>
                                                     <TextBlock x:Name="EstRecoveryVolumesText" Style="{StaticResource HintTextStyle}"
-                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                <StackPanel Grid.Column="2">
                                                     <TextBlock Text="{DynamicResource L.EstEfficiency}" Style="{StaticResource HintTextStyle}"/>
                                                     <TextBlock x:Name="EstEfficiencyText" Style="{StaticResource HintTextStyle}"
-                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,1,0,0"/>
                                                 </StackPanel>
-                                            </WrapPanel>
-                                            <TextBlock x:Name="EstFootnoteText" Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"/>
+                                            </Grid>
                                         </StackPanel>
                                     </Border>
                                     <TextBlock x:Name="EstimateText" Style="{StaticResource HintTextStyle}"
@@ -337,13 +355,36 @@
                                                 <ComboBoxItem Content="{DynamicResource L.SizingLimited}"/>
                                             </ComboBox>
                                         </StackPanel>
-                                        <StackPanel Width="112">
+                                        <StackPanel x:Name="RecoveryFilesPanel" Width="140">
                                             <TextBlock Text="{DynamicResource L.RecoveryFiles}" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox x:Name="RecoveryFilesCombo" MinHeight="36" HorizontalAlignment="Stretch"
                                                       SelectionChanged="EstimateOption_Changed"
                                                       ToolTip="{DynamicResource L.TipRecoveryFiles}">
                                                 <ComboBoxItem Content="{DynamicResource L.Auto}"/>
                                             </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel x:Name="VolumeLimitPanel" Width="140" Visibility="Collapsed">
+                                            <TextBlock Text="{DynamicResource L.VolumeLimit}" Style="{StaticResource FieldLabelStyle}"/>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <TextBox x:Name="VolumeLimitBox" Grid.Column="0" MaxLength="9" MinHeight="36"
+                                                         TextChanged="VolumeLimitBox_TextChanged"
+                                                         ToolTip="{DynamicResource L.TipVolumeLimit}"/>
+                                                <TextBlock x:Name="VolumeLimitPlaceholder" Grid.Column="0"
+                                                           Text="{DynamicResource L.VolumeLimitPlaceholder}"
+                                                           IsHitTestVisible="False" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                           FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <ComboBox x:Name="VolumeLimitUnitCombo" Grid.Column="1" Width="58" MinHeight="36"
+                                                          Margin="6,0,0,0" SelectedIndex="0"
+                                                          SelectionChanged="VolumeLimitUnitCombo_SelectionChanged"
+                                                          ToolTip="{DynamicResource L.TipVolumeLimit}">
+                                                    <ComboBoxItem Content="MB"/>
+                                                    <ComboBoxItem Content="GB"/>
+                                                </ComboBox>
+                                            </Grid>
                                         </StackPanel>
                                     </WrapPanel>
                                 </StackPanel>

@@ -998,7 +998,7 @@ public partial class MainWindow : Window
 
     private void SizingCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (RecoveryFilesCombo is null)
+        if (RecoveryFilesCombo is null || RecoveryFilesPanel is null || VolumeLimitPanel is null)
         {
             return;
         }
@@ -1009,8 +1009,11 @@ public partial class MainWindow : Window
 
     private void ApplySizingModeUi()
     {
-        var uniform = SizingCombo.SelectedIndex == 1;
-        RecoveryFilesCombo.IsEnabled = uniform;
+        var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
+        var uniform = sizingIndex == 1;
+        var limited = sizingIndex == 2;
+        RecoveryFilesPanel.Visibility = uniform ? Visibility.Visible : Visibility.Collapsed;
+        VolumeLimitPanel.Visibility = limited ? Visibility.Visible : Visibility.Collapsed;
         var targetIndex = uniform ? _uniformRecoveryIndex : 0;
         if (RecoveryFilesCombo.SelectedIndex != targetIndex)
         {
@@ -1018,6 +1021,56 @@ public partial class MainWindow : Window
             RecoveryFilesCombo.SelectedIndex = targetIndex;
             _syncingRecoveryFiles = false;
         }
+    }
+
+    private void VolumeLimitBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (VolumeLimitBox is null || VolumeLimitPlaceholder is null)
+        {
+            return;
+        }
+
+        VolumeLimitPlaceholder.Visibility = VolumeLimitBox.Text.Length == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        if (!_initializing && EstimateText is not null)
+        {
+            UpdateEstimate();
+        }
+    }
+
+    private void VolumeLimitUnitCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_initializing && EstimateText is not null)
+        {
+            UpdateEstimate();
+        }
+    }
+
+    private bool TryParseVolumeLimit(out long limitBytes)
+    {
+        limitBytes = 0;
+        var text = VolumeLimitBox.Text.Trim();
+        if (text.Length == 0)
+        {
+            return true;
+        }
+
+        if (!long.TryParse(text, out var value) || value <= 0)
+        {
+            return false;
+        }
+
+        var multiplier = VolumeLimitUnitCombo.SelectedIndex == 1
+            ? 1024L * 1024 * 1024
+            : 1024L * 1024;
+        if (value > long.MaxValue / multiplier)
+        {
+            return false;
+        }
+
+        limitBytes = value * multiplier;
+        return true;
     }
 
     private void EstimateOption_Changed(object sender, RoutedEventArgs e)
@@ -1123,6 +1176,13 @@ public partial class MainWindow : Window
         var uniformRecoverySelection = sizingIndex == 1 && RecoveryFilesCombo.SelectedIndex is >= 1 and <= 31
             ? RecoveryFilesCombo.SelectedIndex
             : 0;
+        var volumeLimitBytes = 0L;
+        if (sizingIndex == 2 && !TryParseVolumeLimit(out volumeLimitBytes))
+        {
+            ShowEstimateMessage(Loc.T("L.EstimateInvalidVolumeLimit"));
+            return;
+        }
+
         var blockSize = GetSelectedBlockSize();
         if (blockSize == 0)
         {
@@ -1153,8 +1213,36 @@ public partial class MainWindow : Window
         string volumeValue;
         if (sizingIndex == 2)
         {
-            volumeBlocks = CreatePlanResolver.GetLimitedVolumeBlocks(recoveryBlockInt, largestSourceBlocks);
-            volumeValue = Loc.T("L.EstVolumeLimited");
+            var includedPaths = included.Select(f => f.FullPath).ToList();
+            var storedBaseDir = ResolveEstimateBaseDir(includedPaths);
+            var relativeFileNames = GetStoredFileNames(includedPaths, storedBaseDir);
+            if (volumeLimitBytes > 0)
+            {
+                var plan = CreatePlanResolver.ResolveLimitedVolumePlan(
+                    recoveryBlockInt,
+                    largestSourceBlocks,
+                    blockSize,
+                    (int)sourceBlocks,
+                    relativeFileNames,
+                    volumeLimitBytes);
+                var errorText = DescribeLimitedVolumePlanError(plan, blockSize, estimating: true);
+                if (errorText is not null)
+                {
+                    ShowEstimateMessage(errorText);
+                    return;
+                }
+
+                volumeBlocks = plan.VolumeBlocks;
+                volumeValue = Loc.T(
+                    "L.EstVolumeCapped",
+                    volumeBlocks.Length,
+                    TargetEntry.FormatSize(volumeLimitBytes));
+            }
+            else
+            {
+                volumeBlocks = CreatePlanResolver.GetLimitedVolumeBlocks(recoveryBlockInt, largestSourceBlocks);
+                volumeValue = Loc.T("L.EstVolumeLimitedDefault", volumeBlocks.Length);
+            }
         }
         else if (sizingIndex == 1)
         {
@@ -1177,16 +1265,15 @@ public partial class MainWindow : Window
 
         var efficiency = CreatePlanResolver.EstimateEfficiencyWithVolumes(
             totalSize, sourceBlocks, recoveryBlocks, blockSize, included.Count, volumeBlocks);
-        var perVolume = TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, volumeBlocks.Length)));
         var recoveryRatio = sourceBlocks > 0 ? recoveryBlocks * 100.0 / sourceBlocks : 0;
 
         EstBlockSizeText.Text = TargetEntry.FormatSize(blockSize);
         EstSourceBlocksText.Text = sourceBlocks.ToString("N0");
-        EstRecoveryBlocksText.Text = Loc.T("L.EstRecoveryBlocksValue", recoveryBlocks.ToString("N0"), recoveryRatio);
+        EstRecoveryBlocksText.Text = recoveryBlocks.ToString("N0");
+        EstRecoveryRatioText.Text = Loc.T("L.EstPercentValue", recoveryRatio);
         EstRecoveryDataText.Text = TargetEntry.FormatSize(recoveryBytes);
         EstRecoveryVolumesText.Text = volumeValue;
-        EstEfficiencyText.Text = Loc.T("L.EstEfficiencyValue", efficiency);
-        EstFootnoteText.Text = Loc.T("L.EstFootnote", perVolume);
+        EstEfficiencyText.Text = Loc.T("L.EstPercentValue", efficiency);
         EstimateText.Visibility = Visibility.Collapsed;
         EstimateSummary.Visibility = Visibility.Visible;
     }
@@ -1277,6 +1364,7 @@ public partial class MainWindow : Window
         var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
         var recoveryFiles = 0;
         var autoRecoveryFiles = false;
+        var volumeLimitBytes = 0L;
         if (sizingIndex == 1)
         {
             var recoverySelection = RecoveryFilesCombo.SelectedIndex;
@@ -1294,6 +1382,11 @@ public partial class MainWindow : Window
             {
                 recoveryFiles = recoverySelection;
             }
+        }
+        else if (sizingIndex == 2 && !TryParseVolumeLimit(out volumeLimitBytes))
+        {
+            ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, Loc.T("L.WarnEnterVolumeLimit"));
+            return;
         }
 
         if (!TryParseOptionalInt(MemoryBox.Text, 1, 1048576, out var memoryMb, out var error) ||
@@ -1401,6 +1494,9 @@ public partial class MainWindow : Window
             }
         }
 
+        var useUniformLayout = sizingIndex == 1;
+        var useLimitedFlag = sizingIndex == 2;
+
         var customBase = BaseDirBox.Text.Trim().Trim('"');
         string? baseDir;
         if (customBase.Length > 0)
@@ -1438,6 +1534,34 @@ public partial class MainWindow : Window
             }
         }
 
+        if (sizingIndex == 2 && volumeLimitBytes > 0)
+        {
+            var relativeFileNames = GetStoredFileNames(files, baseDir);
+            var largestSourceBlocksForRun = maxFileSize > 0
+                ? (int)Math.Min(int.MaxValue, (maxFileSize - 1) / runBlockSize + 1)
+                : 1;
+            var plan = CreatePlanResolver.ResolveLimitedVolumePlan(
+                Math.Max(1, expectedRecoveryBlocks),
+                largestSourceBlocksForRun,
+                runBlockSize,
+                (int)sourceBlocksForRun,
+                relativeFileNames,
+                volumeLimitBytes);
+            var errorText = DescribeLimitedVolumePlanError(plan, runBlockSize, estimating: false);
+            if (errorText is not null)
+            {
+                ShowBanner(CreateBanner, CreateBannerText, BannerKind.Warning, errorText);
+                return;
+            }
+
+            if (plan.UsesUniformLayout)
+            {
+                useUniformLayout = true;
+                useLimitedFlag = false;
+                recoveryFiles = plan.VolumeBlocks.Length;
+            }
+        }
+
         try
         {
             Directory.CreateDirectory(outputDir);
@@ -1464,7 +1588,7 @@ public partial class MainWindow : Window
 
         // Variable is par2's default scheme and must not pass -n: par2cmdline forces the
         // uniform scheme whenever an explicit recovery file count is supplied.
-        if (sizingIndex == 1)
+        if (useUniformLayout)
         {
             args.Add("-u");
             if (recoveryFiles > 0)
@@ -1472,7 +1596,7 @@ public partial class MainWindow : Window
                 args.Add("-n" + recoveryFiles);
             }
         }
-        else if (sizingIndex == 2)
+        else if (useLimitedFlag)
         {
             args.Add("-l");
         }
@@ -1543,6 +1667,51 @@ public partial class MainWindow : Window
         UpdateQueueControls();
         UpdateQueueNavText();
     }
+
+    private static string? DescribeLimitedVolumePlanError(
+        LimitedVolumePlan plan,
+        long blockSize,
+        bool estimating) =>
+        plan.Error switch
+        {
+            LimitedVolumePlanError.LimitTooSmall => Loc.T(
+                estimating ? "L.EstimateVolumeLimitTooSmall" : "L.WarnVolumeLimitTooSmall",
+                TargetEntry.FormatSize(blockSize)),
+            LimitedVolumePlanError.TooManyVolumes => Loc.T(
+                estimating ? "L.EstimateVolumeLimitTooManyVolumes" : "L.WarnVolumeLimitTooManyVolumes",
+                plan.RequiredVolumes,
+                CreatePlanResolver.MaxUniformRecoveryFiles),
+            _ => null
+        };
+
+    private string ResolveEstimateBaseDir(IReadOnlyList<string> fullPaths)
+    {
+        var customBase = BaseDirBox.Text.Trim().Trim('"');
+        if (customBase.Length > 0)
+        {
+            try
+            {
+                var baseDir = Path.GetFullPath(customBase);
+                if (Directory.Exists(baseDir) &&
+                    fullPaths.All(f => SourceFileCollector.IsSameOrChild(f, baseDir)))
+                {
+                    return baseDir;
+                }
+            }
+            catch
+            {
+                // Fall back to the common root while a custom path is being typed.
+            }
+        }
+
+        return SourceFileCollector.FindCommonRoot(fullPaths) ?? string.Empty;
+    }
+
+    private static List<string> GetStoredFileNames(IEnumerable<string> fullPaths, string baseDir) =>
+        fullPaths
+            .Select(f => SourceFileCollector.FormatRelativeArgument(
+                baseDir.Length > 0 ? Path.GetRelativePath(baseDir, f) : f))
+            .ToList();
 
     private static (List<long> Sizes, long TotalSize, long MaxFile) SummarizeFileSizes(
         IReadOnlyList<SourceFileItem> items)
