@@ -61,12 +61,19 @@
     <sys:String x:Key="L.EstimateInvalidRedundancy">预估：请检查冗余率（1–100 的整数）。</sys:String>
     <sys:String x:Key="L.EstimateInvalidBlocks">预估：请检查恢复块数（1–32768 的整数）。</sys:String>
     <sys:String x:Key="L.EstimateTooManyBlocks">预估：源块数 {0} 超过上限 {1}，请增大块大小或减少文件。</sys:String>
-    <sys:String x:Key="L.VolumeLimited">卷大小受限 (-l)</sys:String>
-    <sys:String x:Key="L.VolumeCount">恢复卷 {0} 个（约 {1} / 个）</sys:String>
-    <sys:String x:Key="L.VolumeAutoCount">自动选择 {0} 个恢复卷（约 {1} / 个）</sys:String>
-    <sys:String x:Key="L.VolumeVariableCount">可变分卷 {0} 个（平均约 {1} / 个）</sys:String>
-    <sys:String x:Key="L.EstimateFormat">源块约 {0} 个（{1}）· 恢复块约 {2} 个（占源块 {6:0.0}%）· 恢复数据约 {3} · {4} · {5}</sys:String>
-    <sys:String x:Key="L.EfficiencyEstimate">效率约 {0:0.#}%（按包开销估算）</sys:String>
+    <sys:String x:Key="L.EstBlockSize">块大小</sys:String>
+    <sys:String x:Key="L.EstSourceBlocks">源块</sys:String>
+    <sys:String x:Key="L.EstRecoveryBlocks">恢复块</sys:String>
+    <sys:String x:Key="L.EstRecoveryData">恢复数据</sys:String>
+    <sys:String x:Key="L.EstRecoveryVolumes">恢复卷</sys:String>
+    <sys:String x:Key="L.EstEfficiency">效率</sys:String>
+    <sys:String x:Key="L.EstRecoveryBlocksValue">{0}（{1:0.0}%）</sys:String>
+    <sys:String x:Key="L.EstVolumeAuto">{0} 个（自动）</sys:String>
+    <sys:String x:Key="L.EstVolumeFixed">{0} 个</sys:String>
+    <sys:String x:Key="L.EstVolumeVariable">{0} 个（可变）</sys:String>
+    <sys:String x:Key="L.EstVolumeLimited">受限</sys:String>
+    <sys:String x:Key="L.EstEfficiencyValue">{0:0.#}%</sys:String>
+    <sys:String x:Key="L.EstFootnote">恢复卷平均约 {0} / 个 · 效率按包开销估算</sys:String>
 
     <!-- Verify / repair page -->
     <sys:String x:Key="L.VerifySubtitle">添加已有的 .par2 恢复卷（可多选或扫描文件夹），「立即执行」马上校验，或「加入队列」稍后运行；损坏时可手动修复，也可勾选自动修复。</sys:String>
@@ -155,6 +162,9 @@
     <sys:String x:Key="L.ResDamagedFiles">损坏文件</sys:String>
     <sys:String x:Key="L.ResMissingFiles">缺失文件</sys:String>
     <sys:String x:Key="L.ResAvailableBlocks">可用数据块</sys:String>
+    <sys:String x:Key="L.ResRecoveryBlocks">可用恢复块</sys:String>
+    <sys:String x:Key="L.TipResAvailableBlocks">当前任务全部文件的数据块合计，不是文件数量</sys:String>
+    <sys:String x:Key="L.TipResRecoveryBlocks">可用恢复块总数；本次使用为修复实际消耗的恢复块数量</sys:String>
     <sys:String x:Key="L.ResColStatus">状态</sys:String>
     <sys:String x:Key="L.ResColFile">文件</sys:String>
     <sys:String x:Key="L.ResColResult">结果</sys:String>
@@ -162,8 +172,8 @@
     <sys:String x:Key="L.ResEmptyFiles">没有解析到逐文件结果，可展开运行日志查看详情。</sys:String>
     <sys:String x:Key="L.ResBlockSummary">可用数据块 {0} / {1}（{2:0.#}%）</sys:String>
     <sys:String x:Key="L.ResNoBlockStats">未解析到数据块统计</sys:String>
-    <sys:String x:Key="L.ResRecoveryAvailable">可用恢复块 {0}</sys:String>
     <sys:String x:Key="L.ResRecoveryUsed">本次使用 {0}</sys:String>
+    <sys:String x:Key="L.QueueMultiSelectHint">已选择 {0} 个任务；请选择单个任务查看详细结果</sys:String>
     <sys:String x:Key="L.StatusOk">完好</sys:String>
     <sys:String x:Key="L.StatusDamaged">损坏</sys:String>
     <sys:String x:Key="L.StatusMissing">缺失</sys:String>

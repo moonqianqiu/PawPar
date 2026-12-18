@@ -15,35 +15,50 @@
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="1.3*"/>
+                <ColumnDefinition Width="1.25*"/>
+                <ColumnDefinition Width="1.05*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,8,0">
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,6,0">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource L.ResOkFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="OkCountText" Text="0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource SuccessBrush}"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="4,0,4,0">
+            <Border Grid.Column="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,3,0">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource L.ResDamagedFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="DamagedCountText" Text="0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource WarningBrush}"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="14,10" Margin="4,0,4,0">
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,3,0">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource L.ResMissingFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="MissingCountText" Text="0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource DangerBrush}"/>
                 </StackPanel>
             </Border>
-            <Border Grid.Column="3" Style="{StaticResource CardStyle}" Padding="14,10" Margin="8,0,0,0">
+            <Border Grid.Column="3" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,6,0"
+                    ToolTip="{DynamicResource L.TipResAvailableBlocks}">
                 <StackPanel>
                     <TextBlock Text="{DynamicResource L.ResAvailableBlocks}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
                     <TextBlock x:Name="BlocksAvailableText" Text="0 / 0" FontSize="22" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextPrimaryBrush}"/>
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,0,0"
+                    ToolTip="{DynamicResource L.TipResRecoveryBlocks}">
+                <StackPanel>
+                    <TextBlock Text="{DynamicResource L.ResRecoveryBlocks}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock x:Name="RecoveryBlocksText" Text="—" FontSize="22" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}"/>
+                        <TextBlock x:Name="RecoveryUsedText" Text="" FontSize="11" Margin="8,0,0,2"
+                                   VerticalAlignment="Bottom" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Visibility="Collapsed"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </Grid>
@@ -51,14 +66,9 @@
         <!-- Block availability bar -->
         <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,0,10">
             <StackPanel>
-                <DockPanel>
-                    <TextBlock x:Name="RecoverySummaryText" DockPanel.Dock="Right" Text="" FontSize="12"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               VerticalAlignment="Center"/>
-                    <TextBlock x:Name="BlockSummaryText" Text="" FontSize="12"
-                               Foreground="{DynamicResource TextPrimaryBrush}"
-                               VerticalAlignment="Center"/>
-                </DockPanel>
+                <TextBlock x:Name="BlockSummaryText" Text="" FontSize="12"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           VerticalAlignment="Center"/>
                 <ProgressBar x:Name="BlocksProgress" Height="8" Margin="0,8,0,0" Minimum="0" Maximum="100" Value="0"
                              Foreground="{DynamicResource AccentBrush}"/>
             </StackPanel>

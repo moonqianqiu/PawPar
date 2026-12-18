@@ -252,6 +252,46 @@
                                                    Style="{StaticResource HintTextStyle}"/>
                                     </StackPanel>
 
+                                    <Border x:Name="EstimateSummary" Margin="0,10,0,0" Padding="10,8"
+                                            Background="{DynamicResource SurfaceAltBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                            CornerRadius="6" Visibility="Collapsed">
+                                        <StackPanel>
+                                            <WrapPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                    <TextBlock Text="{DynamicResource L.EstBlockSize}" Style="{StaticResource HintTextStyle}"/>
+                                                    <TextBlock x:Name="EstBlockSizeText" Style="{StaticResource HintTextStyle}"
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                    <TextBlock Text="{DynamicResource L.EstSourceBlocks}" Style="{StaticResource HintTextStyle}"/>
+                                                    <TextBlock x:Name="EstSourceBlocksText" Style="{StaticResource HintTextStyle}"
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                    <TextBlock Text="{DynamicResource L.EstRecoveryBlocks}" Style="{StaticResource HintTextStyle}"/>
+                                                    <TextBlock x:Name="EstRecoveryBlocksText" Style="{StaticResource HintTextStyle}"
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                    <TextBlock Text="{DynamicResource L.EstRecoveryData}" Style="{StaticResource HintTextStyle}"/>
+                                                    <TextBlock x:Name="EstRecoveryDataText" Style="{StaticResource HintTextStyle}"
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                    <TextBlock Text="{DynamicResource L.EstRecoveryVolumes}" Style="{StaticResource HintTextStyle}"/>
+                                                    <TextBlock x:Name="EstRecoveryVolumesText" Style="{StaticResource HintTextStyle}"
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                                <StackPanel Orientation="Horizontal" Margin="0,0,14,4">
+                                                    <TextBlock Text="{DynamicResource L.EstEfficiency}" Style="{StaticResource HintTextStyle}"/>
+                                                    <TextBlock x:Name="EstEfficiencyText" Style="{StaticResource HintTextStyle}"
+                                                               FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="4,0,0,0"/>
+                                                </StackPanel>
+                                            </WrapPanel>
+                                            <TextBlock x:Name="EstFootnoteText" Style="{StaticResource HintTextStyle}" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Border>
                                     <TextBlock x:Name="EstimateText" Style="{StaticResource HintTextStyle}"
                                                Margin="0,10,0,0" TextWrapping="Wrap" Text=""/>
                                 </StackPanel>
@@ -613,6 +653,9 @@
                     </Border>
 
                     <controls:VerifyResultView x:Name="QueueResultView" Grid.Row="2" Margin="0,12,0,0" MaxHeight="380"/>
+                    <TextBlock x:Name="QueueSelectionHint" Grid.Row="2" Text="" Visibility="Collapsed"
+                               Style="{StaticResource HintTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                               TextWrapping="Wrap" Margin="0,16,0,0"/>
                 </Grid>
 
                 <!-- ===== Settings panel ===== -->

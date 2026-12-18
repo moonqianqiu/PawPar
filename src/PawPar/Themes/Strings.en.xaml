@@ -61,12 +61,19 @@
     <sys:String x:Key="L.EstimateInvalidRedundancy">Estimate: enter a redundancy between 1 and 100.</sys:String>
     <sys:String x:Key="L.EstimateInvalidBlocks">Estimate: enter a recovery block count between 1 and 32768.</sys:String>
     <sys:String x:Key="L.EstimateTooManyBlocks">Estimate: {0} source blocks exceed the limit of {1}; increase block size or use fewer files.</sys:String>
-    <sys:String x:Key="L.VolumeLimited">limited size (-l)</sys:String>
-    <sys:String x:Key="L.VolumeCount">{0} recovery file(s) (~{1} each)</sys:String>
-    <sys:String x:Key="L.VolumeAutoCount">auto: {0} recovery file(s) (~{1} each)</sys:String>
-    <sys:String x:Key="L.VolumeVariableCount">variable: {0} recovery file(s) (~{1} each on average)</sys:String>
-    <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks ({6:0.0}% of source blocks) · ~{3} recovery data · {4} · {5}</sys:String>
-    <sys:String x:Key="L.EfficiencyEstimate">efficiency ~{0:0.#}% (est. packet overhead)</sys:String>
+    <sys:String x:Key="L.EstBlockSize">Block size</sys:String>
+    <sys:String x:Key="L.EstSourceBlocks">Source blocks</sys:String>
+    <sys:String x:Key="L.EstRecoveryBlocks">Recovery blocks</sys:String>
+    <sys:String x:Key="L.EstRecoveryData">Recovery data</sys:String>
+    <sys:String x:Key="L.EstRecoveryVolumes">Volumes</sys:String>
+    <sys:String x:Key="L.EstEfficiency">Efficiency</sys:String>
+    <sys:String x:Key="L.EstRecoveryBlocksValue">{0} ({1:0.0}%)</sys:String>
+    <sys:String x:Key="L.EstVolumeAuto">{0} (auto)</sys:String>
+    <sys:String x:Key="L.EstVolumeFixed">{0}</sys:String>
+    <sys:String x:Key="L.EstVolumeVariable">{0} (variable)</sys:String>
+    <sys:String x:Key="L.EstVolumeLimited">limited</sys:String>
+    <sys:String x:Key="L.EstEfficiencyValue">{0:0.#}%</sys:String>
+    <sys:String x:Key="L.EstFootnote">Average volume ~{0}; efficiency est. packet overhead</sys:String>
 
     <!-- Verify / repair page -->
     <sys:String x:Key="L.VerifySubtitle">Add existing .par2 recovery sets (multi-select or scan folders); "Run now" verifies immediately, or "Add to queue" runs them later. Damaged files can be repaired manually or automatically.</sys:String>
@@ -155,6 +162,9 @@
     <sys:String x:Key="L.ResDamagedFiles">Damaged</sys:String>
     <sys:String x:Key="L.ResMissingFiles">Missing</sys:String>
     <sys:String x:Key="L.ResAvailableBlocks">Available blocks</sys:String>
+    <sys:String x:Key="L.ResRecoveryBlocks">Recovery blocks</sys:String>
+    <sys:String x:Key="L.TipResAvailableBlocks">Total data blocks across all files in this task (not the file count)</sys:String>
+    <sys:String x:Key="L.TipResRecoveryBlocks">Total recovery blocks available; Used is how many blocks the repair consumed</sys:String>
     <sys:String x:Key="L.ResColStatus">Status</sys:String>
     <sys:String x:Key="L.ResColFile">File</sys:String>
     <sys:String x:Key="L.ResColResult">Result</sys:String>
@@ -162,8 +172,8 @@
     <sys:String x:Key="L.ResEmptyFiles">No per-file results were parsed. Expand the log for details.</sys:String>
     <sys:String x:Key="L.ResBlockSummary">Available data blocks {0} / {1} ({2:0.#}%)</sys:String>
     <sys:String x:Key="L.ResNoBlockStats">No block statistics parsed</sys:String>
-    <sys:String x:Key="L.ResRecoveryAvailable">Recovery blocks available {0}</sys:String>
     <sys:String x:Key="L.ResRecoveryUsed">Used {0}</sys:String>
+    <sys:String x:Key="L.QueueMultiSelectHint">{0} tasks selected; select a single task to view detailed results</sys:String>
     <sys:String x:Key="L.StatusOk">OK</sys:String>
     <sys:String x:Key="L.StatusDamaged">Damaged</sys:String>
     <sys:String x:Key="L.StatusMissing">Missing</sys:String>

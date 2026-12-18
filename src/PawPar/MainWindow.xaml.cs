@@ -282,6 +282,7 @@ public partial class MainWindow : Window
     {
         HideAllBanners();
         QueueResultView.RefreshLanguage();
+        UpdateQueueSelectionHint(GetSelectedQueueTasks().Count);
         foreach (var task in _queue)
         {
             task.RefreshText();
@@ -1068,7 +1069,7 @@ public partial class MainWindow : Window
         if (_entries.Count == 0)
         {
             FileSummaryText.Text = Loc.T("L.NoFiles");
-            EstimateText.Text = Loc.T("L.EstimateEmpty");
+            ShowEstimateMessage(Loc.T("L.EstimateEmpty"));
             return;
         }
 
@@ -1077,7 +1078,7 @@ public partial class MainWindow : Window
 
         if (included.Count == 0)
         {
-            EstimateText.Text = Loc.T("L.EstimateNoUsableSource");
+            ShowEstimateMessage(Loc.T("L.EstimateNoUsableSource"));
             return;
         }
 
@@ -1112,9 +1113,9 @@ public partial class MainWindow : Window
 
         if (!inputValid)
         {
-            EstimateText.Text = percentMode
+            ShowEstimateMessage(percentMode
                 ? Loc.T("L.EstimateInvalidRedundancy")
-                : Loc.T("L.EstimateInvalidBlocks");
+                : Loc.T("L.EstimateInvalidBlocks"));
             return;
         }
 
@@ -1131,10 +1132,10 @@ public partial class MainWindow : Window
         var sourceBlocks = CreatePlanResolver.CountSourceBlocks(sizes, blockSize);
         if (sourceBlocks > CreatePlanResolver.MaxSourceBlocks)
         {
-            EstimateText.Text = Loc.T(
+            ShowEstimateMessage(Loc.T(
                 "L.EstimateTooManyBlocks",
                 sourceBlocks.ToString("N0"),
-                CreatePlanResolver.MaxSourceBlocks.ToString("N0"));
+                CreatePlanResolver.MaxSourceBlocks.ToString("N0")));
             return;
         }
 
@@ -1149,11 +1150,11 @@ public partial class MainWindow : Window
             : 1;
 
         int[] volumeBlocks;
-        string volumePart;
+        string volumeValue;
         if (sizingIndex == 2)
         {
             volumeBlocks = CreatePlanResolver.GetLimitedVolumeBlocks(recoveryBlockInt, largestSourceBlocks);
-            volumePart = Loc.T("L.VolumeLimited");
+            volumeValue = Loc.T("L.EstVolumeLimited");
         }
         else if (sizingIndex == 1)
         {
@@ -1164,29 +1165,37 @@ public partial class MainWindow : Window
                 : Math.Min(uniformRecoverySelection, recoveryBlockInt);
             effectiveRecoveryFiles = Math.Max(1, effectiveRecoveryFiles);
             volumeBlocks = CreatePlanResolver.GetUniformVolumeBlocks(recoveryBlockInt, effectiveRecoveryFiles);
-            var perVolume = TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles)));
-            volumePart = autoRecoveryFiles
-                ? Loc.T("L.VolumeAutoCount", effectiveRecoveryFiles, perVolume)
-                : Loc.T("L.VolumeCount", effectiveRecoveryFiles, perVolume);
+            volumeValue = autoRecoveryFiles
+                ? Loc.T("L.EstVolumeAuto", effectiveRecoveryFiles)
+                : Loc.T("L.EstVolumeFixed", effectiveRecoveryFiles);
         }
         else
         {
             volumeBlocks = CreatePlanResolver.GetVariableVolumeBlocks(recoveryBlockInt);
-            var perVolume = TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, volumeBlocks.Length)));
-            volumePart = Loc.T("L.VolumeVariableCount", volumeBlocks.Length, perVolume);
+            volumeValue = Loc.T("L.EstVolumeVariable", volumeBlocks.Length);
         }
 
         var efficiency = CreatePlanResolver.EstimateEfficiencyWithVolumes(
             totalSize, sourceBlocks, recoveryBlocks, blockSize, included.Count, volumeBlocks);
+        var perVolume = TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, volumeBlocks.Length)));
+        var recoveryRatio = sourceBlocks > 0 ? recoveryBlocks * 100.0 / sourceBlocks : 0;
 
-        EstimateText.Text = Loc.T("L.EstimateFormat",
-            sourceBlocks.ToString("N0"),
-            TargetEntry.FormatSize(blockSize),
-            recoveryBlocks.ToString("N0"),
-            TargetEntry.FormatSize(recoveryBytes),
-            volumePart,
-            Loc.T("L.EfficiencyEstimate", efficiency),
-            sourceBlocks > 0 ? recoveryBlocks * 100.0 / sourceBlocks : 0);
+        EstBlockSizeText.Text = TargetEntry.FormatSize(blockSize);
+        EstSourceBlocksText.Text = sourceBlocks.ToString("N0");
+        EstRecoveryBlocksText.Text = Loc.T("L.EstRecoveryBlocksValue", recoveryBlocks.ToString("N0"), recoveryRatio);
+        EstRecoveryDataText.Text = TargetEntry.FormatSize(recoveryBytes);
+        EstRecoveryVolumesText.Text = volumeValue;
+        EstEfficiencyText.Text = Loc.T("L.EstEfficiencyValue", efficiency);
+        EstFootnoteText.Text = Loc.T("L.EstFootnote", perVolume);
+        EstimateText.Visibility = Visibility.Collapsed;
+        EstimateSummary.Visibility = Visibility.Visible;
+    }
+
+    private void ShowEstimateMessage(string text)
+    {
+        EstimateSummary.Visibility = Visibility.Collapsed;
+        EstimateText.Visibility = Visibility.Visible;
+        EstimateText.Text = text;
     }
 
     private string DialogInitialDirectory(string? preferred = null)
@@ -1977,6 +1986,18 @@ public partial class MainWindow : Window
         UpdateQueueControls();
     }
 
+    private void UpdateQueueSelectionHint(int selectedCount)
+    {
+        if (selectedCount <= 1)
+        {
+            QueueSelectionHint.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        QueueSelectionHint.Text = Loc.T("L.QueueMultiSelectHint", selectedCount);
+        QueueSelectionHint.Visibility = Visibility.Visible;
+    }
+
     private void ShowSelectedQueueDetail()
     {
         if (QueueResultView is null)
@@ -1984,16 +2005,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (QueueListView?.SelectedItem is QueueTask task &&
-            task.Report is { } report &&
+        var selected = GetSelectedQueueTasks();
+        UpdateQueueSelectionHint(selected.Count);
+        if (selected.Count == 1 &&
+            selected[0].Report is { } report &&
             (report.Files.Count > 0 || report.TotalDataBlocks > 0))
         {
             QueueResultView.ShowReport(report);
+            return;
         }
-        else
-        {
-            QueueResultView.Clear();
-        }
+
+        QueueResultView.Clear();
     }
 
     private void RemoveQueueButton_Click(object sender, RoutedEventArgs e)
@@ -2208,6 +2230,7 @@ public partial class MainWindow : Window
         HideDragOverlay();
         VerifyCreatedButton.Visibility = Visibility.Collapsed;
         QueueResultView.Clear();
+        UpdateQueueSelectionHint(0);
 
         SetLogVisible(false);
         LogTextBox.Clear();

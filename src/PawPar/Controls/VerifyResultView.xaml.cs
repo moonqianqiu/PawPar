@@ -40,6 +40,21 @@ public partial class VerifyResultView : UserControl
         BlocksAvailableText.Text = report.TotalDataBlocks > 0
             ? $"{report.AvailableDataBlocks} / {report.TotalDataBlocks}"
             : "—";
+        RecoveryBlocksText.Text = report.TotalDataBlocks > 0 ||
+            report.RecoveryBlocksAvailable > 0 ||
+            report.RecoveryBlocksUsed > 0
+            ? report.RecoveryBlocksAvailable.ToString()
+            : "—";
+        if (report.RecoveryBlocksUsed > 0)
+        {
+            RecoveryUsedText.Text = Loc.T("L.ResRecoveryUsed", report.RecoveryBlocksUsed);
+            RecoveryUsedText.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            RecoveryUsedText.Text = "";
+            RecoveryUsedText.Visibility = Visibility.Collapsed;
+        }
 
         if (report.TotalDataBlocks > 0)
         {
@@ -53,19 +68,6 @@ public partial class VerifyResultView : UserControl
             BlocksProgress.Value = 0;
             BlockSummaryText.Text = Loc.T("L.ResNoBlockStats");
         }
-
-        var parts = new List<string>();
-        if (report.RecoveryBlocksAvailable > 0)
-        {
-            parts.Add(Loc.T("L.ResRecoveryAvailable", report.RecoveryBlocksAvailable));
-        }
-
-        if (report.RecoveryBlocksUsed > 0)
-        {
-            parts.Add(Loc.T("L.ResRecoveryUsed", report.RecoveryBlocksUsed));
-        }
-
-        RecoverySummaryText.Text = string.Join(" · ", parts);
 
         FilesListView.ItemsSource = null;
         FilesListView.ItemsSource = report.Files;
