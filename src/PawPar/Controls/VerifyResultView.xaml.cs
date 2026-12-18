@@ -7,6 +7,8 @@ namespace PawPar.Controls;
 
 public partial class VerifyResultView : UserControl
 {
+    // FileListItemStyle keeps rows at 34 (MinHeight) + 2 (vertical margin); the list grows by
+    // whole rows so the card never ends in a half-cut row.
     private const double FileRowHeight = 36;
     private const int MaxVisibleFileRows = 4;
 

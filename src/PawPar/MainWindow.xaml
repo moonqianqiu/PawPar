@@ -578,7 +578,7 @@
                         <TextBlock Text="{DynamicResource L.QueueSubtitle}" Style="{StaticResource SubtitleTextStyle}" Margin="0,4,0,0"/>
                     </StackPanel>
 
-                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0" MinHeight="200">
+                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
