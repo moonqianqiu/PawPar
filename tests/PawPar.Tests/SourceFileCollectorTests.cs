@@ -163,4 +163,35 @@ public class SourceFileCollectorTests
         Assert.Equal(System.IO.Path.Combine(temp.Path, "root"), SourceFileCollector.FindCommonRoot([one, two]));
         Assert.Null(SourceFileCollector.FindCommonRoot([]));
     }
+
+    [Fact]
+    public void GetDefaultOutputPath_KeepsFileExtensionSoSameStemFilesDoNotCollide()
+    {
+        using var temp = new TempDirectory();
+        var jpg = temp.File("photo.jpg", "jpg");
+        var png = temp.File("photo.png", "png");
+        var plain = temp.File("notes", "txt");
+
+        Assert.Equal(
+            System.IO.Path.Combine(temp.Path, "photo.jpg.par2"),
+            SourceFileCollector.GetDefaultOutputPath(new TargetEntry { FullPath = jpg }));
+        Assert.Equal(
+            System.IO.Path.Combine(temp.Path, "photo.png.par2"),
+            SourceFileCollector.GetDefaultOutputPath(new TargetEntry { FullPath = png }));
+        Assert.Equal(
+            System.IO.Path.Combine(temp.Path, "notes.par2"),
+            SourceFileCollector.GetDefaultOutputPath(new TargetEntry { FullPath = plain }));
+    }
+
+    [Fact]
+    public void GetDefaultOutputPath_FolderUsesFolderName()
+    {
+        using var temp = new TempDirectory();
+        var folder = System.IO.Path.Combine(temp.Path, "backup");
+        Directory.CreateDirectory(folder);
+
+        Assert.Equal(
+            System.IO.Path.Combine(temp.Path, "backup.par2"),
+            SourceFileCollector.GetDefaultOutputPath(new TargetEntry { FullPath = folder, IsFolder = true }));
+    }
 }

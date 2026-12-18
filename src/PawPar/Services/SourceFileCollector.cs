@@ -224,6 +224,40 @@ public static class SourceFileCollector
         return common;
     }
 
+    /// <summary>Default parity file path suggested for a target entry.</summary>
+    /// <remarks>
+    /// File targets keep their extension in the name so two files sharing a stem
+    /// (photo.jpg and photo.png) do not both suggest photo.par2. Folders use the folder name.
+    /// </remarks>
+    public static string? GetDefaultOutputPath(TargetEntry entry)
+    {
+        string? directory;
+        string? baseName;
+        if (entry.IsFolder)
+        {
+            var normalized = Path.TrimEndingDirectorySeparator(entry.FullPath);
+            directory = Path.GetDirectoryName(normalized);
+            if (string.IsNullOrEmpty(directory))
+            {
+                // A drive root has no parent directory; place the recovery file inside it.
+                directory = normalized;
+            }
+
+            baseName = Path.GetFileName(normalized);
+            if (string.IsNullOrEmpty(baseName))
+            {
+                baseName = "recovery";
+            }
+        }
+        else
+        {
+            directory = Path.GetDirectoryName(entry.FullPath) ?? "";
+            baseName = Path.GetFileName(entry.FullPath);
+        }
+
+        return string.IsNullOrEmpty(directory) ? null : Path.Combine(directory, baseName + ".par2");
+    }
+
     public static bool IsSameOrChild(string path, string root)
     {
         static string Normalize(string value) =>

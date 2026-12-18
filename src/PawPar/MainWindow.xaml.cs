@@ -751,39 +751,14 @@ public partial class MainWindow : Window
             return;
         }
 
-        var first = _entries[0];
-        string? directory;
-        string baseName;
-
-        if (first.IsFolder)
-        {
-            var normalized = Path.TrimEndingDirectorySeparator(first.FullPath);
-            directory = Path.GetDirectoryName(normalized);
-            if (string.IsNullOrEmpty(directory))
-            {
-                // A drive root has no parent directory; place the recovery file inside it.
-                directory = normalized;
-            }
-
-            baseName = Path.GetFileName(normalized);
-            if (string.IsNullOrEmpty(baseName))
-            {
-                baseName = "recovery";
-            }
-        }
-        else
-        {
-            directory = Path.GetDirectoryName(first.FullPath);
-            baseName = Path.GetFileNameWithoutExtension(first.FullPath);
-        }
-
-        if (string.IsNullOrEmpty(directory))
+        var suggested = SourceFileCollector.GetDefaultOutputPath(_entries[0]);
+        if (string.IsNullOrEmpty(suggested))
         {
             return;
         }
 
         _settingOutputPath = true;
-        OutputPathBox.Text = Path.Combine(directory, baseName + ".par2");
+        OutputPathBox.Text = suggested;
         _settingOutputPath = false;
         _outputPathEdited = false;
     }
