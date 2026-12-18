@@ -43,6 +43,7 @@
     <sys:String x:Key="L.SizingVariable">可变</sys:String>
     <sys:String x:Key="L.SizingUniform">统一 (-u，默认)</sys:String>
     <sys:String x:Key="L.SizingLimited">限制单卷</sys:String>
+    <sys:String x:Key="L.VariableRule">分卷规则</sys:String>
     <sys:String x:Key="L.TipSizing">统一（默认）：恢复文件大小均匀，可指定文件数；可变：par2 原生按 1/2/4… 分卷；限制单卷：默认按最大源文件限制单卷块数（-l），也可在右侧填写单卷字节上限</sys:String>
     <sys:String x:Key="L.RecoveryFiles">恢复文件数</sys:String>
     <sys:String x:Key="L.TipRecoveryFiles">仅「统一 (-u)」方案有效：自动时每卷至少 16 个恢复块、最多 4 卷，仅在效率损失不超过 3 个百分点时拆卷；也可手动指定 1–31 个。可变与限制单卷方案在右侧显示各自的参数</sys:String>

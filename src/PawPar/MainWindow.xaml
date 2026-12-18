@@ -329,8 +329,8 @@
                                                 MinHeight="36" Click="BrowseOutputButton_Click"/>
                                     </Grid>
 
-                                    <WrapPanel Margin="0,12,0,0">
-                                        <StackPanel Width="130" Margin="0,0,10,0">
+                                    <WrapPanel x:Name="OptionRowPanel" Margin="0,12,0,0" SizeChanged="OptionRowPanel_SizeChanged">
+                                        <StackPanel x:Name="BlockSizePanel" Width="144" Margin="0,0,6,0">
                                             <TextBlock Text="{DynamicResource L.BlockSize}" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox x:Name="BlockSizeCombo" MinHeight="36" HorizontalAlignment="Stretch"
                                                       SelectionChanged="EstimateOption_Changed"
@@ -345,7 +345,7 @@
                                                 <ComboBoxItem Content="16 MB"/>
                                             </ComboBox>
                                         </StackPanel>
-                                        <StackPanel Width="150" Margin="0,0,10,0">
+                                        <StackPanel x:Name="SizingPanel" Width="144" Margin="0,0,6,0">
                                             <TextBlock Text="{DynamicResource L.Sizing}" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox x:Name="SizingCombo" MinHeight="36" HorizontalAlignment="Stretch"
                                                       SelectionChanged="SizingCombo_SelectionChanged"
@@ -355,7 +355,7 @@
                                                 <ComboBoxItem Content="{DynamicResource L.SizingLimited}"/>
                                             </ComboBox>
                                         </StackPanel>
-                                        <StackPanel x:Name="RecoveryFilesPanel" Width="140">
+                                        <StackPanel x:Name="RecoveryFilesPanel" Width="144">
                                             <TextBlock Text="{DynamicResource L.RecoveryFiles}" Style="{StaticResource FieldLabelStyle}"/>
                                             <ComboBox x:Name="RecoveryFilesCombo" MinHeight="36" HorizontalAlignment="Stretch"
                                                       SelectionChanged="EstimateOption_Changed"
@@ -363,7 +363,7 @@
                                                 <ComboBoxItem Content="{DynamicResource L.Auto}"/>
                                             </ComboBox>
                                         </StackPanel>
-                                        <StackPanel x:Name="VolumeLimitPanel" Width="140" Visibility="Collapsed">
+                                        <StackPanel x:Name="VolumeLimitPanel" Width="180" Visibility="Collapsed">
                                             <TextBlock Text="{DynamicResource L.VolumeLimit}" Style="{StaticResource FieldLabelStyle}"/>
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
@@ -377,7 +377,7 @@
                                                            Text="{DynamicResource L.VolumeLimitPlaceholder}"
                                                            IsHitTestVisible="False" Margin="8,0,0,0" VerticalAlignment="Center"
                                                            FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                                <ComboBox x:Name="VolumeLimitUnitCombo" Grid.Column="1" Width="58" MinHeight="36"
+                                                <ComboBox x:Name="VolumeLimitUnitCombo" Grid.Column="1" Width="72" MinHeight="36"
                                                           Margin="6,0,0,0" SelectedIndex="0"
                                                           SelectionChanged="VolumeLimitUnitCombo_SelectionChanged"
                                                           ToolTip="{DynamicResource L.TipVolumeLimit}">
@@ -385,6 +385,13 @@
                                                     <ComboBoxItem Content="GB"/>
                                                 </ComboBox>
                                             </Grid>
+                                        </StackPanel>
+                                        <StackPanel x:Name="VariableRulePanel" Width="144" Visibility="Collapsed">
+                                            <TextBlock Text="{DynamicResource L.VariableRule}" Style="{StaticResource FieldLabelStyle}"/>
+                                            <Border MinHeight="36" Padding="8,0">
+                                                <TextBlock Text="1 / 2 / 4 …" VerticalAlignment="Center" FontSize="13"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                            </Border>
                                         </StackPanel>
                                     </WrapPanel>
                                 </StackPanel>

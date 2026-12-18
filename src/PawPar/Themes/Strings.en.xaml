@@ -41,13 +41,14 @@
     <sys:String x:Key="L.TipBlockSize">Auto: chooses a deterministic baseline block size from source size and file count (~sqrt(total)/10 source blocks), balancing repair granularity and packet overhead without growing the block for efficiency</sys:String>
     <sys:String x:Key="L.Sizing">Volume size scheme</sys:String>
     <sys:String x:Key="L.SizingVariable">Variable</sys:String>
-    <sys:String x:Key="L.SizingUniform">Uniform (-u, default)</sys:String>
+    <sys:String x:Key="L.SizingUniform">Uniform (default)</sys:String>
     <sys:String x:Key="L.SizingLimited">Limited volume</sys:String>
+    <sys:String x:Key="L.VariableRule">Volume rule</sys:String>
     <sys:String x:Key="L.TipSizing">Uniform (default): even-volume sizes with an optional file count; Variable: par2's 1/2/4… split; Limited volume: caps volume blocks by the largest source file by default (-l), or set a byte limit on the right</sys:String>
     <sys:String x:Key="L.RecoveryFiles">Recovery files</sys:String>
     <sys:String x:Key="L.TipRecoveryFiles">Only used by the Uniform (-u) scheme: auto keeps at least 16 recovery blocks per volume, splits into at most 4 volumes, and only splits when efficiency drops by no more than 3 percentage points; or pin 1–31. Variable and Limited volume show their own setting on the right</sys:String>
     <sys:String x:Key="L.VolumeLimit">Volume limit</sys:String>
-    <sys:String x:Key="L.VolumeLimitPlaceholder">Max source file</sys:String>
+    <sys:String x:Key="L.VolumeLimitPlaceholder">Max file</sys:String>
     <sys:String x:Key="L.TipVolumeLimit">Blank: use par2 -l (each volume holds at most as many blocks as the largest source file); with a limit: keep -l if it already fits, otherwise estimate and switch to uniform volumes (-u -n, up to 31 volumes) so each volume stays within the limit</sys:String>
     <sys:String x:Key="L.MemoryLimit">Memory limit (MB)</sys:String>
     <sys:String x:Key="L.TipMemory">Leave blank for backend default, which uses half of physical memory (par2 -m)</sys:String>

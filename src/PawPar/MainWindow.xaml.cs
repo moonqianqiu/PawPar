@@ -30,6 +30,12 @@ public partial class MainWindow : Window
         bool DeleteVolumes,
         bool UseRecycleBin);
 
+    private const double OptionRowGap = 6;
+    private const double BlockSizeMinWidth = 90;
+    private const double SizingMinWidth = 126;
+    private const double ThreeColumnMinWidth = 132;
+    private const double VolumeLimitMinWidth = 180;
+
     private readonly AppSettings _settings;
     private readonly ObservableCollection<TargetEntry> _entries = new();
     private readonly ObservableCollection<VerifyTargetEntry> _verifyTargets = new();
@@ -998,7 +1004,8 @@ public partial class MainWindow : Window
 
     private void SizingCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (RecoveryFilesCombo is null || RecoveryFilesPanel is null || VolumeLimitPanel is null)
+        if (RecoveryFilesCombo is null || RecoveryFilesPanel is null || VolumeLimitPanel is null
+            || VariableRulePanel is null)
         {
             return;
         }
@@ -1012,6 +1019,7 @@ public partial class MainWindow : Window
         var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
         var uniform = sizingIndex == 1;
         var limited = sizingIndex == 2;
+        VariableRulePanel.Visibility = sizingIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
         RecoveryFilesPanel.Visibility = uniform ? Visibility.Visible : Visibility.Collapsed;
         VolumeLimitPanel.Visibility = limited ? Visibility.Visible : Visibility.Collapsed;
         var targetIndex = uniform ? _uniformRecoveryIndex : 0;
@@ -1021,6 +1029,63 @@ public partial class MainWindow : Window
             RecoveryFilesCombo.SelectedIndex = targetIndex;
             _syncingRecoveryFiles = false;
         }
+
+        UpdateOptionRowWidths();
+    }
+
+    private void OptionRowPanel_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 0.1)
+        {
+            UpdateOptionRowWidths();
+        }
+    }
+
+    private void UpdateOptionRowWidths()
+    {
+        if (BlockSizePanel is null || SizingPanel is null || RecoveryFilesPanel is null
+            || VolumeLimitPanel is null || VariableRulePanel is null || OptionRowPanel is null)
+        {
+            return;
+        }
+
+        var available = OptionRowPanel.ActualWidth - 1;
+        if (available <= 0)
+        {
+            return;
+        }
+
+        var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
+        if (sizingIndex <= 1)
+        {
+            var columnWidth = Math.Max(ThreeColumnMinWidth, (available - OptionRowGap * 2) / 3);
+            BlockSizePanel.Width = columnWidth;
+            SizingPanel.Width = columnWidth;
+            if (sizingIndex == 0)
+            {
+                VariableRulePanel.Width = columnWidth;
+            }
+            else
+            {
+                RecoveryFilesPanel.Width = columnWidth;
+            }
+            return;
+        }
+
+        var perWeight = (available - OptionRowGap * 2) / 3.7;
+        var blockWidth = perWeight;
+        var sizingWidth = perWeight * 1.15;
+        var limitWidth = perWeight * 1.55;
+        if (blockWidth < BlockSizeMinWidth || sizingWidth < SizingMinWidth || limitWidth < VolumeLimitMinWidth)
+        {
+            blockWidth = BlockSizeMinWidth;
+            sizingWidth = SizingMinWidth;
+            limitWidth = VolumeLimitMinWidth;
+        }
+
+        BlockSizePanel.Width = blockWidth;
+        SizingPanel.Width = sizingWidth;
+        VolumeLimitPanel.Width = limitWidth;
     }
 
     private void VolumeLimitBox_TextChanged(object sender, TextChangedEventArgs e)
