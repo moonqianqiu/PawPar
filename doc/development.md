@@ -70,7 +70,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\e2e\pawpar_e2e.ps1
 | `PawPar-<tag>-win-x64-framework-dependent.zip` | `PawPar.exe` 为框架依赖单文件，需要安装 .NET 10 Desktop Runtime |
 | `PawPar-<tag>-win-x64-self-contained.zip` | `PawPar.exe` 为自包含单文件（已压缩），无需安装 .NET 运行时 |
 
-两个包解压后的结构均为 `PawPar.exe` + `backend\par2.exe` + `backend\COPYING`，并附带 `LICENSE`、`THIRD-PARTY-NOTICES.md`、`README.md`、`CHANGELOG.md` 与 `doc\` 文档目录。`par2.exe` 不打包进 `PawPar.exe`，始终作为独立后端文件放在 `backend\` 目录中。
+两个包解压后的结构均为 `PawPar.exe` + `backend\par2.exe` + `backend\COPYING`，并附带 `README.md` 以及必需的 `LICENSE`、`THIRD-PARTY-NOTICES.md`；发布包不再附带 `doc\` 目录与 `CHANGELOG.md`。`par2.exe` 不打包进 `PawPar.exe`，始终作为独立后端文件放在 `backend\` 目录中。
 
 发布前先在 `CHANGELOG.md` 添加对应 `## vX.Y.Z` 小节并更新 `src/PawPar/PawPar.csproj` 中的 `<Version>`，提交后打 tag 并推送；发布工作流会用对应 tag 的小节作为 GitHub Release 说明：
 

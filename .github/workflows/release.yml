@@ -74,8 +74,6 @@ jobs:
             Copy-Item LICENSE -Destination $dir -Force
             Copy-Item THIRD-PARTY-NOTICES.md -Destination $dir -Force
             Copy-Item README.md -Destination $dir -Force
-            Copy-Item CHANGELOG.md -Destination $dir -Force
-            Copy-Item doc -Destination $dir -Recurse -Force
           }
 
       - name: Package release zips

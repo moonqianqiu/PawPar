@@ -30,7 +30,7 @@ PawPar 是一个面向 Windows 的现代化 PAR2 恢复工具图形界面，基�
 
 **系统要求**：Windows 10 / 11（x64）；框架依赖版本需要 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。
 
-解压后目录包含 `PawPar.exe`、`backend\par2.exe`、`backend\COPYING`、`LICENSE`、`THIRD-PARTY-NOTICES.md`、`README.md`、`CHANGELOG.md` 以及 `doc\` 文档目录。`par2.exe` 不打包进 `PawPar.exe`，始终作为独立后端文件放在 `backend\` 中。
+解压后目录包含 `PawPar.exe`、`backend\par2.exe`、`backend\COPYING`、`LICENSE`、`THIRD-PARTY-NOTICES.md` 与 `README.md`（发布包只附带 README 文档，详细文档见仓库 `doc\` 目录）。`par2.exe` 不打包进 `PawPar.exe`，始终作为独立后端文件放在 `backend\` 中。
 
 ## 快速开始
 
