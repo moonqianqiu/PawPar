@@ -6,76 +6,73 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Summary cards -->
-        <Grid Grid.Row="0" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="1.25*"/>
-                <ColumnDefinition Width="1.05*"/>
-            </Grid.ColumnDefinitions>
-
-            <Border Grid.Column="0" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,6,0">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource L.ResOkFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-                    <TextBlock x:Name="OkCountText" Text="0" FontSize="22" FontWeight="SemiBold"
-                               Foreground="{DynamicResource SuccessBrush}"/>
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,3,0">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource L.ResDamagedFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-                    <TextBlock x:Name="DamagedCountText" Text="0" FontSize="22" FontWeight="SemiBold"
-                               Foreground="{DynamicResource WarningBrush}"/>
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="2" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,3,0">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource L.ResMissingFiles}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-                    <TextBlock x:Name="MissingCountText" Text="0" FontSize="22" FontWeight="SemiBold"
-                               Foreground="{DynamicResource DangerBrush}"/>
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="3" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,6,0"
-                    ToolTip="{DynamicResource L.TipResAvailableBlocks}">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource L.ResAvailableBlocks}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-                    <TextBlock x:Name="BlocksAvailableText" Text="0 / 0" FontSize="22" FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}"/>
-                </StackPanel>
-            </Border>
-            <Border Grid.Column="4" Style="{StaticResource CardStyle}" Padding="14,10" Margin="3,0,0,0"
-                    ToolTip="{DynamicResource L.TipResRecoveryBlocks}">
-                <StackPanel>
-                    <TextBlock Text="{DynamicResource L.ResRecoveryBlocks}" Style="{StaticResource FieldLabelStyle}" Margin="0"/>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="RecoveryBlocksText" Text="—" FontSize="22" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AccentBrush}"/>
-                        <TextBlock x:Name="RecoveryUsedText" Text="" FontSize="11" Margin="8,0,0,2"
-                                   VerticalAlignment="Bottom" Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Visibility="Collapsed"/>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!-- Block availability bar -->
-        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="14,10" Margin="0,0,0,10">
+        <!-- Compact summary: metrics on one line, block availability bar underneath -->
+        <Border Grid.Row="0" Style="{StaticResource CardStyle}" Padding="14,9" Margin="0,0,0,10">
             <StackPanel>
-                <TextBlock x:Name="BlockSummaryText" Text="" FontSize="12"
-                           Foreground="{DynamicResource TextPrimaryBrush}"
-                           VerticalAlignment="Center"/>
-                <ProgressBar x:Name="BlocksProgress" Height="8" Margin="0,8,0,0" Minimum="0" Maximum="100" Value="0"
-                             Foreground="{DynamicResource AccentBrush}"/>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="1.6*"/>
+                        <ColumnDefinition Width="0.9*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{DynamicResource L.ResOkFiles}" Style="{StaticResource HintTextStyle}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="OkCountText" Text="0" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource SuccessBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{DynamicResource L.ResDamagedFiles}" Style="{StaticResource HintTextStyle}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="DamagedCountText" Text="0" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource WarningBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{DynamicResource L.ResMissingFiles}" Style="{StaticResource HintTextStyle}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="MissingCountText" Text="0" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource DangerBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
+                                ToolTip="{DynamicResource L.TipResAvailableBlocks}">
+                        <TextBlock Text="{DynamicResource L.ResAvailableBlocks}" Style="{StaticResource HintTextStyle}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="BlocksAvailableText" Text="0 / 0" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
+                                ToolTip="{DynamicResource L.TipResRecoveryBlocks}">
+                        <TextBlock Text="{DynamicResource L.ResRecoveryBlocks}" Style="{StaticResource HintTextStyle}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RecoveryBlocksText" Text="—" FontSize="17" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RecoveryUsedText" Text="" FontSize="11" Margin="6,0,0,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   TextWrapping="NoWrap" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,7,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ProgressBar x:Name="BlocksProgress" Grid.Column="0" Height="6" Minimum="0" Maximum="100" Value="0"
+                                 VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
+                    <TextBlock x:Name="BlockSummaryText" Grid.Column="1" Text="" FontSize="11" Margin="10,0,0,0"
+                               MaxWidth="260" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                               VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </Grid>
             </StackPanel>
         </Border>
 
-        <!-- File status list -->
-        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="0" MinHeight="120">
+        <!-- File status list: shrinks to its content, scrolls after a few rows -->
+        <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0">
             <Grid>
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -85,7 +82,7 @@
                         BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" CornerRadius="8,8,0,0">
                     <Grid Margin="16,6,16,6">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="32"/>
+                            <ColumnDefinition Width="44"/>
                             <ColumnDefinition Width="230"/>
                             <ColumnDefinition Width="72"/>
                             <ColumnDefinition Width="*"/>
@@ -105,7 +102,7 @@
                             <DataTemplate>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="32"/>
+                                        <ColumnDefinition Width="44"/>
                                         <ColumnDefinition Width="230"/>
                                         <ColumnDefinition Width="72"/>
                                         <ColumnDefinition Width="*"/>
@@ -158,7 +155,7 @@
                     </ListView>
                     <TextBlock x:Name="EmptyFilesText" Text="{DynamicResource L.ResEmptyFiles}"
                                Visibility="Collapsed" Style="{StaticResource HintTextStyle}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,10"/>
                 </Grid>
             </Grid>
         </Border>

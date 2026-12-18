@@ -7,6 +7,9 @@ namespace PawPar.Controls;
 
 public partial class VerifyResultView : UserControl
 {
+    private const double FileRowHeight = 36;
+    private const int MaxVisibleFileRows = 4;
+
     private VerifyReport? _report;
 
     public VerifyResultView()
@@ -19,6 +22,7 @@ public partial class VerifyResultView : UserControl
         _report = null;
         Visibility = Visibility.Collapsed;
         FilesListView.ItemsSource = null;
+        FilesListView.MaxHeight = double.PositiveInfinity;
         EmptyFilesText.Visibility = Visibility.Collapsed;
     }
 
@@ -71,6 +75,11 @@ public partial class VerifyResultView : UserControl
 
         FilesListView.ItemsSource = null;
         FilesListView.ItemsSource = report.Files;
+        // Keep the card as short as its content, then scroll beyond a handful of rows so the
+        // queue list above keeps its height. An empty report keeps room for the hint text.
+        FilesListView.MaxHeight = report.Files.Count == 0
+            ? FileRowHeight * 2
+            : Math.Clamp(report.Files.Count, 1, MaxVisibleFileRows) * FileRowHeight;
         EmptyFilesText.Visibility = report.Files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Visibility = Visibility.Visible;
     }
