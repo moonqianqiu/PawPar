@@ -118,6 +118,24 @@ function Find-Id([string]$id) {
 }
 function Invoke-El($el) { $el.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke() }
 function Select-El($el) { $el.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select() }
+function Select-ComboItem([string]$id, [string]$name) {
+    $cb = Find-Id $id
+    $ec = $cb.GetCurrentPattern([System.Windows.Automation.ExpandCollapsePattern]::Pattern)
+    $ec.Expand()
+    Start-Sleep -Milliseconds 300
+    $nameCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+    $itemCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)
+    $cond = New-Object System.Windows.Automation.AndCondition($nameCond, $itemCond)
+    $matches = $cb.FindAll([System.Windows.Automation.TreeScope]::Descendants, $cond)
+    if ($matches.Count -eq 0) {
+        try { $ec.Collapse() } catch {}
+        throw "ComboBox item not found: $id / $name"
+    }
+    $matches[0].GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Start-Sleep -Milliseconds 300
+    try { $ec.Collapse() } catch {}
+    Start-Sleep -Milliseconds 250
+}
 function Set-Check([string]$id, [bool]$on) {
     $el = Find-Id $id
     $tp = $el.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
@@ -246,7 +264,10 @@ function Stop-App {
 try {
     $exeArgs = @('"' + $data + '"')
     Start-App $exeArgs
-    Write-Host 'P1: create with Run now'
+    Write-Host 'P1: create with Run now (default uniform + auto recovery files)'
+    $sizingSel = (Find-Id 'SizingCombo').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern).Current.GetSelection()
+    Assert-True ($sizingSel.Count -eq 1 -and $sizingSel[0].Current.Name -like '*统一*') 'default volume sizing is uniform' "got=$($sizingSel[0].Current.Name)"
+    Assert-True ((Find-Id 'RecoveryFilesCombo').Current.IsEnabled) 'recovery file count is selectable by default'
     Invoke-El (Find-Id 'CreateRunButton')
     $r = Wait-Until { (Test-Path -LiteralPath $par2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
     Assert-True ($r -eq 'ok') 'create run-now completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
@@ -376,7 +397,7 @@ try {
     $script:p.WaitForExit(5000) | Out-Null
     $script:p = $null
 
-    Write-Host 'P7: variable recovery volume layout by default'
+    Write-Host 'P7: variable recovery volume layout when selected'
     $vdata = Join-Path $dir 'vdata.bin'
     [System.IO.File]::WriteAllBytes($vdata, $bytes)
     $vpar2 = Join-Path $dir 'vdata.par2'
@@ -389,12 +410,14 @@ try {
     }
     Start-Sleep -Milliseconds 900
     $script:root = [System.Windows.Automation.AutomationElement]::FromHandle($script:p.MainWindowHandle)
+    Select-ComboItem 'SizingCombo' '可变'
+    Select-ComboItem 'BlockSizeCombo' '64 KB'
     Invoke-El (Find-Id 'CreateRunButton')
     $r = Wait-Until { (Test-Path -LiteralPath $vpar2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
     Assert-True ($r -eq 'ok') 'variable-mode create run-now completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     $vols = @(Get-ChildItem -LiteralPath $dir -Filter 'vdata.vol*.par2' | Sort-Object Name | ForEach-Object { $_.Name })
-    Assert-True ($vols.Count -eq 5) 'variable mode creates 5 recovery volumes for 21 blocks' "got=$($vols -join ',')"
-    Assert-True ($vols -contains 'vdata.vol00+1.par2' -and $vols -contains 'vdata.vol15+6.par2') 'variable volume sizes follow 1,2,4,8,6 layout' "got=$($vols -join ',')"
+    Assert-True ($vols.Count -eq 3) 'variable mode creates 3 recovery volumes for 6 blocks' "got=$($vols -join ',')"
+    Assert-True ($vols -contains 'vdata.vol0+1.par2' -and $vols -contains 'vdata.vol3+3.par2') 'variable volume sizes follow 1,2,3 layout' "got=$($vols -join ',')"
 
     Write-Host 'P8: existing output path is rejected before running'
     Select-El (Find-Id 'CreateNav'); Start-Sleep -Milliseconds 400

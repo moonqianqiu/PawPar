@@ -88,7 +88,7 @@ public partial class MainWindow : Window
         BlockSizeCombo.SelectedIndex = initialBlockSize;
         _uniformRecoveryIndex = initialRecoveryFileIndex;
         RecoveryFilesCombo.SelectedIndex = 0;
-        SizingCombo.SelectedIndex = 0;
+        SizingCombo.SelectedIndex = 1;
         PercentModeRadio.IsChecked = true;
         BaseDirBox.TextChanged += (_, _) => UpdateEstimate();
 
@@ -1081,10 +1081,58 @@ public partial class MainWindow : Window
             return;
         }
 
+        var inputValid = true;
+        var percentMode = PercentModeRadio.IsChecked == true;
+        int? redundancyPercent = null;
+        int? fixedRecoveryBlocks = null;
+
+        if (percentMode)
+        {
+            if (int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) && redundancy is >= 1 and <= 100)
+            {
+                redundancyPercent = redundancy;
+            }
+            else
+            {
+                inputValid = false;
+            }
+        }
+        else
+        {
+            if (int.TryParse(RecoveryBlocksBox.Text.Trim(), out var blocks) &&
+                CreatePlanResolver.IsValidRecoveryBlockCount(blocks))
+            {
+                fixedRecoveryBlocks = blocks;
+            }
+            else
+            {
+                inputValid = false;
+            }
+        }
+
+        if (!inputValid)
+        {
+            EstimateText.Text = percentMode
+                ? Loc.T("L.EstimateInvalidRedundancy")
+                : Loc.T("L.EstimateInvalidBlocks");
+            return;
+        }
+
+        var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
+        var uniformRecoverySelection = sizingIndex == 1 && RecoveryFilesCombo.SelectedIndex is >= 1 and <= 31
+            ? RecoveryFilesCombo.SelectedIndex
+            : 0;
         var blockSize = GetSelectedBlockSize();
         if (blockSize == 0)
         {
-            blockSize = CreatePlanResolver.ResolveAutoBlockSize(sizes, totalSize, maxFile);
+            blockSize = CreatePlanResolver.ResolveAutoBlockSize(
+                sizes,
+                totalSize,
+                maxFile,
+                redundancyPercent,
+                fixedRecoveryBlocks,
+                (VolumeSizingMode)sizingIndex,
+                uniformRecoverySelection);
         }
 
         var sourceBlocks = CreatePlanResolver.CountSourceBlocks(sizes, blockSize);
@@ -1097,43 +1145,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        var recoveryBlocks = 0;
-        var inputValid = true;
-
-        if (PercentModeRadio.IsChecked == true)
-        {
-            if (int.TryParse(RedundancyBox.Text.Trim(), out var redundancy) && redundancy is >= 1 and <= 100)
-            {
-                recoveryBlocks = CreatePlanResolver.ComputeRedundancyRecoveryBlocks((int)sourceBlocks, redundancy);
-            }
-            else
-            {
-                inputValid = false;
-            }
-        }
-        else
-        {
-            if (int.TryParse(RecoveryBlocksBox.Text.Trim(), out var blocks) &&
-                CreatePlanResolver.IsValidRecoveryBlockCount(blocks))
-            {
-                recoveryBlocks = blocks;
-            }
-            else
-            {
-                inputValid = false;
-            }
-        }
-
-        if (!inputValid)
-        {
-            EstimateText.Text = PercentModeRadio.IsChecked == true
-                ? Loc.T("L.EstimateInvalidRedundancy")
-                : Loc.T("L.EstimateInvalidBlocks");
-            return;
-        }
+        var recoveryBlocks = percentMode
+            ? CreatePlanResolver.ComputeRedundancyRecoveryBlocks((int)sourceBlocks, redundancyPercent!.Value)
+            : fixedRecoveryBlocks!.Value;
 
         var recoveryBytes = (long)recoveryBlocks * blockSize;
-        var sizingIndex = Math.Max(0, SizingCombo.SelectedIndex);
         var recoveryBlockInt = Math.Max(1, recoveryBlocks);
         var largestSourceBlocks = maxFile > 0
             ? (int)Math.Min(int.MaxValue, (maxFile - 1) / blockSize + 1)
@@ -1148,14 +1164,11 @@ public partial class MainWindow : Window
         }
         else if (sizingIndex == 1)
         {
-            var recoverySelection = RecoveryFilesCombo.SelectedIndex is >= 1 and <= 31
-                ? RecoveryFilesCombo.SelectedIndex
-                : 0;
-            var autoRecoveryFiles = recoverySelection == 0;
+            var autoRecoveryFiles = uniformRecoverySelection == 0;
             var effectiveRecoveryFiles = autoRecoveryFiles
                 ? CreatePlanResolver.ResolveAutoRecoveryFileCount(
                     totalSize, sourceBlocks, recoveryBlockInt, blockSize, included.Count)
-                : Math.Min(recoverySelection, recoveryBlockInt);
+                : Math.Min(uniformRecoverySelection, recoveryBlockInt);
             effectiveRecoveryFiles = Math.Max(1, effectiveRecoveryFiles);
             volumeBlocks = CreatePlanResolver.GetUniformVolumeBlocks(recoveryBlockInt, effectiveRecoveryFiles);
             var perVolume = TargetEntry.FormatSize((long)(recoveryBytes / Math.Max(1, effectiveRecoveryFiles)));
@@ -1349,7 +1362,14 @@ public partial class MainWindow : Window
         var runBlockSize = GetSelectedBlockSize();
         if (runBlockSize == 0)
         {
-            runBlockSize = CreatePlanResolver.ResolveAutoBlockSize(fileSizes, sourceBytes, maxFileSize);
+            runBlockSize = CreatePlanResolver.ResolveAutoBlockSize(
+                fileSizes,
+                sourceBytes,
+                maxFileSize,
+                percentMode ? redundancy : null,
+                percentMode ? null : recoveryBlockCount,
+                (VolumeSizingMode)sizingIndex,
+                sizingIndex == 1 && !autoRecoveryFiles ? recoveryFiles : 0);
         }
 
         var sourceBlocksForRun = CreatePlanResolver.CountSourceBlocks(fileSizes, runBlockSize);

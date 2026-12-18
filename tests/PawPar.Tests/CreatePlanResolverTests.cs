@@ -4,6 +4,8 @@ namespace PawPar.Tests;
 
 public class CreatePlanResolverTests
 {
+    private static readonly long[] SmallSizes = [18 * 1024, 96 * 1024, 125 * 1024, 172 * 1024, 45 * 1024, 9 * 1024];
+
     [Fact]
     public void CountSourceBlocks_RoundsUpNonEmptyFiles()
     {
@@ -17,20 +19,105 @@ public class CreatePlanResolverTests
     [Fact]
     public void ResolveAutoBlockSize_EmptyInputReturnsMinimum()
     {
-        Assert.Equal(4, CreatePlanResolver.ResolveAutoBlockSize([], 0, 0));
+        Assert.Equal(4, CreatePlanResolver.ResolveAutoBlockSize([], 0, 0, 10, null, VolumeSizingMode.Uniform, 0));
     }
 
     [Fact]
-    public void ResolveAutoBlockSize_SingleLargeFile_MatchesExpectedPlan()
+    public void ResolveBaselineAutoBlockSize_SingleLargeFile_MatchesExpectedPlan()
     {
         const long size = 100L * 1024 * 1024;
 
-        var blockSize = CreatePlanResolver.ResolveAutoBlockSize([size], size, size);
+        var blockSize = CreatePlanResolver.ResolveBaselineAutoBlockSize([size], size, size);
 
         // sqrt(total)/10 = 1024 target blocks -> 100 MiB / 1024 blocks = 100 KiB blocks.
         Assert.Equal(102400, blockSize);
         Assert.Equal(0, blockSize % 4);
         Assert.Equal(1024, CreatePlanResolver.CountSourceBlocks([size], blockSize));
+    }
+
+    [Fact]
+    public void ResolveAutoBlockSize_SmallMultiFileSet_PicksEfficientUniformPlan()
+    {
+        var total = SmallSizes.Sum();
+        var max = SmallSizes.Max();
+
+        var baseline = CreatePlanResolver.ResolveBaselineAutoBlockSize(SmallSizes, total, max);
+        var blockSize = CreatePlanResolver.ResolveAutoBlockSize(
+            SmallSizes, total, max, 10, null, VolumeSizingMode.Uniform, 0);
+
+        Assert.Equal(16384, blockSize);
+        Assert.True(blockSize > baseline);
+        var sourceBlocks = (int)CreatePlanResolver.CountSourceBlocks(SmallSizes, blockSize);
+        var recoveryBlocks = CreatePlanResolver.ComputeRedundancyRecoveryBlocks(sourceBlocks, 10);
+        var recoveryFiles = CreatePlanResolver.ResolveAutoRecoveryFileCount(
+            total, sourceBlocks, recoveryBlocks, blockSize, SmallSizes.Length);
+        Assert.Equal(1, recoveryFiles);
+        var efficiency = CreatePlanResolver.EstimateEfficiencyWithVolumes(
+            total, sourceBlocks, recoveryBlocks, blockSize, SmallSizes.Length,
+            CreatePlanResolver.GetUniformVolumeBlocks(recoveryBlocks, recoveryFiles));
+        Assert.True(efficiency >= 82.0, $"efficiency={efficiency:0.0}%");
+    }
+
+    [Fact]
+    public void ResolveAutoBlockSize_SmallSet_KeepsRecoveryOvershootBounded()
+    {
+        var total = SmallSizes.Sum();
+        var max = SmallSizes.Max();
+
+        var blockSize = CreatePlanResolver.ResolveAutoBlockSize(
+            SmallSizes, total, max, 10, null, VolumeSizingMode.Variable, 0);
+        var sourceBlocks = (int)CreatePlanResolver.CountSourceBlocks(SmallSizes, blockSize);
+        var recoveryBlocks = CreatePlanResolver.ComputeRedundancyRecoveryBlocks(sourceBlocks, 10);
+        var targetBytes = total * 0.10;
+
+        Assert.True(recoveryBlocks * blockSize <= targetBytes * CreatePlanResolver.MaxAutoRecoveryOvershoot + 1);
+    }
+
+    [Fact]
+    public void ResolveAutoBlockSize_FixedRecoveryBlocks_UsesEfficientBlockSize()
+    {
+        var total = SmallSizes.Sum();
+        var max = SmallSizes.Max();
+
+        var blockSize = CreatePlanResolver.ResolveAutoBlockSize(
+            SmallSizes, total, max, null, 10, VolumeSizingMode.Uniform, 0);
+
+        Assert.Equal(16384, blockSize);
+        Assert.Equal(0, blockSize % 4);
+        var sourceBlocks = (int)CreatePlanResolver.CountSourceBlocks(SmallSizes, blockSize);
+        Assert.Equal(31, sourceBlocks);
+        var efficiency = CreatePlanResolver.EstimateEfficiencyWithVolumes(
+            total, sourceBlocks, 10, blockSize, SmallSizes.Length,
+            CreatePlanResolver.GetUniformVolumeBlocks(10, 1));
+        Assert.True(efficiency >= 85.0, $"efficiency={efficiency:0.0}%");
+    }
+
+    [Fact]
+    public void ResolveAutoBlockSize_ManualUniformFileCount_KeepsRequestedVolumeCount()
+    {
+        var total = SmallSizes.Sum();
+        var max = SmallSizes.Max();
+
+        var blockSize = CreatePlanResolver.ResolveAutoBlockSize(
+            SmallSizes, total, max, 10, null, VolumeSizingMode.Uniform, 4);
+        var sourceBlocks = (int)CreatePlanResolver.CountSourceBlocks(SmallSizes, blockSize);
+        var recoveryBlocks = CreatePlanResolver.ComputeRedundancyRecoveryBlocks(sourceBlocks, 10);
+
+        Assert.True(recoveryBlocks >= 4, $"recoveryBlocks={recoveryBlocks}");
+    }
+
+    [Fact]
+    public void ResolveAutoBlockSize_LargeFile_ImprovesEfficiencyWithoutTinyBlocks()
+    {
+        const long size = 100L * 1024 * 1024;
+        var baseline = CreatePlanResolver.ResolveBaselineAutoBlockSize([size], size, size);
+        var blockSize = CreatePlanResolver.ResolveAutoBlockSize(
+            [size], size, size, 10, null, VolumeSizingMode.Uniform, 0);
+
+        Assert.Equal(0, blockSize % 4);
+        Assert.True(blockSize >= baseline);
+        var sourceBlocks = (int)CreatePlanResolver.CountSourceBlocks([size], blockSize);
+        Assert.InRange(sourceBlocks, 100, 1024);
     }
 
     [Fact]
@@ -44,7 +131,8 @@ public class CreatePlanResolverTests
 
         var total = sizes.Sum();
         var max = sizes.Max();
-        var blockSize = CreatePlanResolver.ResolveAutoBlockSize(sizes, total, max);
+        var blockSize = CreatePlanResolver.ResolveAutoBlockSize(
+            sizes, total, max, 10, null, VolumeSizingMode.Uniform, 0);
 
         Assert.True(blockSize >= 4);
         Assert.Equal(0, blockSize % 4);
