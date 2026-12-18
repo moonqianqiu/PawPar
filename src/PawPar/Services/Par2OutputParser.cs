@@ -212,7 +212,6 @@ public static class Par2OutputParser
         }
 
         var byName = new Dictionary<string, VerifyFileEntry>(StringComparer.OrdinalIgnoreCase);
-        var order = new List<VerifyFileEntry>();
 
         VerifyFileEntry GetOrAdd(string name)
         {
@@ -220,7 +219,6 @@ public static class Par2OutputParser
             {
                 entry = new VerifyFileEntry { Name = name };
                 byName[name] = entry;
-                order.Add(entry);
                 report.Files.Add(entry);
             }
 
@@ -377,6 +375,10 @@ public static class Par2OutputParser
                 continue;
             }
         }
+
+        // par2 verifies in parallel, so "Target:" lines finish in an arbitrary order.
+        // Sort by name to keep the file list identical between runs.
+        report.Files.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
 
         // Fall back to per-file statuses when summary lines were not present.
         if (report.OkCount == 0 && report.DamagedCount == 0 && report.MissingCount == 0)

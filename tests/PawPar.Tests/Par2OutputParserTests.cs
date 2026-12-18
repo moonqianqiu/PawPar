@@ -64,6 +64,27 @@ public class Par2OutputParserTests
     }
 
     [Fact]
+    public void ParseReport_SortsFilesByName_WhenLogLinesFinishOutOfOrder()
+    {
+        const string log = """
+            There are 4 recoverable files and 0 other files.
+            The block size used was 4096 bytes.
+            There are a total of 40 data blocks.
+            Target: "file_10.txt" - found.
+            Target: "beta.txt" - found.
+            Target: "Alpha.txt" - found.
+            Target: "file_02.txt" - found.
+            All files are correct, repair is not required.
+            """;
+
+        var report = Par2OutputParser.ParseReport(log);
+
+        Assert.Equal(
+            new[] { "Alpha.txt", "beta.txt", "file_02.txt", "file_10.txt" },
+            report.Files.Select(f => f.Name));
+    }
+
+    [Fact]
     public void ParseReport_DamagedRepairable()
     {
         const string log = """
