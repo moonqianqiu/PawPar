@@ -211,7 +211,9 @@ public static class Par2OutputParser
             return report;
         }
 
-        var byName = new Dictionary<string, VerifyFileEntry>(StringComparer.OrdinalIgnoreCase);
+        // PAR2 identifies files by their exact stored name, so names that differ only by case
+        // (possible in case-sensitive directories) are distinct files.
+        var byName = new Dictionary<string, VerifyFileEntry>(StringComparer.Ordinal);
 
         VerifyFileEntry GetOrAdd(string name)
         {
@@ -377,8 +379,13 @@ public static class Par2OutputParser
         }
 
         // par2 verifies in parallel, so "Target:" lines finish in an arbitrary order.
-        // Sort by name to keep the file list identical between runs.
-        report.Files.Sort(static (left, right) => string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase));
+        // Sort by name to keep the file list identical between runs; names that match
+        // case-insensitively fall back to ordinal order so the result stays deterministic.
+        report.Files.Sort(static (left, right) =>
+        {
+            var result = string.Compare(left.Name, right.Name, StringComparison.OrdinalIgnoreCase);
+            return result != 0 ? result : string.CompareOrdinal(left.Name, right.Name);
+        });
 
         // Fall back to per-file statuses when summary lines were not present.
         if (report.OkCount == 0 && report.DamagedCount == 0 && report.MissingCount == 0)

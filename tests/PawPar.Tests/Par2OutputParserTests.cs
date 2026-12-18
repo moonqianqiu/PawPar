@@ -85,6 +85,23 @@ public class Par2OutputParserTests
     }
 
     [Fact]
+    public void ParseReport_KeepsFilesThatDifferOnlyByCase()
+    {
+        const string log = """
+            There are 2 recoverable files and 0 other files.
+            Target: "a.txt" - found.
+            Target: "A.txt" - found.
+            All files are correct, repair is not required.
+            """;
+
+        var report = Par2OutputParser.ParseReport(log);
+
+        Assert.Equal(new[] { "A.txt", "a.txt" }, report.Files.Select(f => f.Name));
+        Assert.Equal(2, report.OkCount);
+        Assert.Equal(2, report.TotalFiles);
+    }
+
+    [Fact]
     public void ParseReport_DamagedRepairable()
     {
         const string log = """
