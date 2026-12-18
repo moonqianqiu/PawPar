@@ -37,14 +37,14 @@
     <sys:String x:Key="L.Browse">Browse…</sys:String>
     <sys:String x:Key="L.BlockSize">Block size</sys:String>
     <sys:String x:Key="L.Auto">Auto</sys:String>
-    <sys:String x:Key="L.TipBlockSize">Auto: starts from a conventional target block count and picks the most efficient nearby size; small inputs use larger blocks to cut packet overhead</sys:String>
+    <sys:String x:Key="L.TipBlockSize">Auto: chooses a deterministic baseline block size from source size and file count (~sqrt(total)/10 source blocks), balancing repair granularity and packet overhead without growing the block for efficiency</sys:String>
     <sys:String x:Key="L.Sizing">Volume size scheme</sys:String>
     <sys:String x:Key="L.SizingVariable">Variable</sys:String>
     <sys:String x:Key="L.SizingUniform">Uniform (-u, default)</sys:String>
     <sys:String x:Key="L.SizingLimited">Limited (-l)</sys:String>
     <sys:String x:Key="L.TipSizing">Uniform (default): even-volume sizes with an optional file count; Variable: par2's 1/2/4… split; Limited: no volume exceeds the largest source file</sys:String>
     <sys:String x:Key="L.RecoveryFiles">Recovery files</sys:String>
-    <sys:String x:Key="L.TipRecoveryFiles">Only used by the Uniform (-u) scheme: auto picks by recovery block count and packet overhead (often one volume for small sets), or pin 1–31; Variable and Limited let par2 split volumes automatically</sys:String>
+    <sys:String x:Key="L.TipRecoveryFiles">Only used by the Uniform (-u) scheme: auto keeps at least 16 recovery blocks per volume, splits into at most 4 volumes, and only splits when efficiency drops by no more than 3 percentage points; or pin 1–31. Variable and Limited let par2 split volumes automatically</sys:String>
     <sys:String x:Key="L.MemoryLimit">Memory limit (MB)</sys:String>
     <sys:String x:Key="L.TipMemory">Leave blank for backend default (par2 -m)</sys:String>
     <sys:String x:Key="L.Threads">Threads</sys:String>
@@ -65,7 +65,7 @@
     <sys:String x:Key="L.VolumeCount">{0} recovery file(s) (~{1} each)</sys:String>
     <sys:String x:Key="L.VolumeAutoCount">auto: {0} recovery file(s) (~{1} each)</sys:String>
     <sys:String x:Key="L.VolumeVariableCount">variable: {0} recovery file(s) (~{1} each on average)</sys:String>
-    <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks · ~{3} recovery data · {4} · {5}</sys:String>
+    <sys:String x:Key="L.EstimateFormat">~{0} source blocks ({1}) · ~{2} recovery blocks ({6:0.0}% of source blocks) · ~{3} recovery data · {4} · {5}</sys:String>
     <sys:String x:Key="L.EfficiencyEstimate">efficiency ~{0:0.#}% (est. packet overhead)</sys:String>
 
     <!-- Verify / repair page -->

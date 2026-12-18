@@ -74,6 +74,7 @@ jobs:
             Copy-Item LICENSE -Destination $dir -Force
             Copy-Item THIRD-PARTY-NOTICES.md -Destination $dir -Force
             Copy-Item README.md -Destination $dir -Force
+            Copy-Item CHANGELOG.md -Destination $dir -Force
             Copy-Item doc -Destination $dir -Recurse -Force
           }
 
@@ -95,6 +96,31 @@ jobs:
           path: release/*.zip
           if-no-files-found: error
 
+      - name: Extract release notes
+        shell: pwsh
+        run: |
+          $tag = $env:TAG
+          $lines = @(Get-Content -Encoding UTF8 CHANGELOG.md)
+          $start = -1
+          $end = $lines.Count
+          for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^##\s+') {
+              if ($start -ge 0) {
+                $end = $i
+                break
+              }
+              if ($lines[$i] -match "^##\s+$([regex]::Escape($tag))(?:\s|$)") {
+                $start = $i
+              }
+            }
+          }
+          if ($start -lt 0) {
+            throw "CHANGELOG.md does not contain a section for $tag"
+          }
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          $lines[$start..($end - 1)] | Set-Content -Path release\release-notes.md -Encoding utf8
+          Get-Content -Encoding UTF8 release\release-notes.md | Select-Object -First 8
+
       - name: Create or update GitHub Release
         shell: pwsh
         env:
@@ -114,6 +140,7 @@ jobs:
 
           if ($releaseExists) {
             gh release upload $tag $assets --clobber
+            gh release edit $tag --notes-file release\release-notes.md
           } else {
-            gh release create $tag $assets --title "PawPar $tag" --generate-notes --verify-tag
+            gh release create $tag $assets --title "PawPar $tag" --notes-file release\release-notes.md --verify-tag
           }

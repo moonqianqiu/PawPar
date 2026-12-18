@@ -15,10 +15,8 @@ public static class CreatePlanResolver
     public const int MaxSourceBlocks = 32768;
     public const int MaxRecoveryBlocks = 32768;
     public const int MaxAutoRecoveryFiles = 4;
-    public const int MinBlocksPerAutoVolume = 8;
+    public const int MinBlocksPerAutoVolume = 16;
     public const double MaxAutoVolumeEfficiencyLoss = 3.0;
-    public const double MaxAutoRecoveryOvershoot = 1.15;
-    public const double AutoBlockEfficiencySlack = 0.5;
 
     public static int ComputeRedundancyRecoveryBlocks(int sourceBlocks, int redundancy)
     {
@@ -123,10 +121,12 @@ public static class CreatePlanResolver
     }
 
     /// <summary>
-    /// Picks a 4-byte aligned block size close to sqrt(total size) / 10 source blocks,
-    /// matching MultiPar's default balance between packet overhead and block padding.
+    /// Picks the deterministic auto block size: a 4-byte aligned size close to
+    /// sqrt(total size) / 10 source blocks, matching MultiPar's balance between
+    /// packet overhead and repair granularity. Efficiency does not grow the block
+    /// size because that would reduce the number of source and recovery blocks.
     /// </summary>
-    public static long ResolveBaselineAutoBlockSize(
+    public static long ResolveAutoBlockSize(
         IReadOnlyList<long> fileSizes,
         long totalSize,
         long maxFileSize)
@@ -184,178 +184,8 @@ public static class CreatePlanResolver
     }
 
     /// <summary>
-    /// Picks an efficiency-aware 4-byte aligned block size. Candidates start at the
-    /// sqrt-based baseline and grow toward the largest source file. Each candidate is
-    /// scored with the actual volume layout and PAR2 packet overhead, preferring the
-    /// smallest block within a small efficiency slack so large inputs stay close to
-    /// the baseline while small inputs avoid tiny blocks whose overhead dominates.
-    /// </summary>
-    public static long ResolveAutoBlockSize(
-        IReadOnlyList<long> fileSizes,
-        long totalSize,
-        long maxFileSize,
-        int? redundancyPercent,
-        int? fixedRecoveryBlocks,
-        VolumeSizingMode sizingMode,
-        int uniformRecoveryFiles)
-    {
-        if (totalSize <= 0)
-        {
-            return 4;
-        }
-
-        var baseline = ResolveBaselineAutoBlockSize(fileSizes, totalSize, maxFileSize);
-        var hasPercent = redundancyPercent is > 0 and <= 100;
-        var hasFixed = fixedRecoveryBlocks is > 0 and <= MaxRecoveryBlocks;
-        if (!hasPercent && !hasFixed)
-        {
-            return baseline;
-        }
-
-        var maxBlockSize = Math.Max(4L, AlignUp4(maxFileSize));
-        var fileCount = fileSizes.Count;
-        var candidates = new List<AutoBlockCandidate>();
-        foreach (var blockSize in EnumerateAutoBlockCandidates(baseline, maxBlockSize))
-        {
-            var sourceBlocksLong = CountSourceBlocks(fileSizes, blockSize);
-            if (sourceBlocksLong <= 0 || sourceBlocksLong > MaxSourceBlocks)
-            {
-                continue;
-            }
-
-            var sourceBlocks = (int)sourceBlocksLong;
-            var recoveryBlocks = hasPercent
-                ? ComputeRedundancyRecoveryBlocks(sourceBlocks, redundancyPercent!.Value)
-                : fixedRecoveryBlocks!.Value;
-            if (!IsValidRecoveryBlockCount(recoveryBlocks))
-            {
-                continue;
-            }
-
-            var volumeBlocks = BuildVolumeBlocks(
-                totalSize, sourceBlocks, recoveryBlocks, blockSize, maxFileSize, fileCount,
-                sizingMode, uniformRecoveryFiles);
-            var efficiency = EstimateEfficiencyWithVolumes(
-                totalSize, sourceBlocks, recoveryBlocks, blockSize, fileCount, volumeBlocks);
-            var recoveryBytes = (double)recoveryBlocks * blockSize;
-            var targetRecoveryBytes = hasPercent
-                ? totalSize * redundancyPercent!.Value / 100.0
-                : recoveryBytes;
-            var overshoot = targetRecoveryBytes > 0 ? recoveryBytes / targetRecoveryBytes : 1.0;
-            candidates.Add(new AutoBlockCandidate(blockSize, efficiency, overshoot, recoveryBlocks));
-        }
-
-        if (candidates.Count == 0)
-        {
-            return baseline;
-        }
-
-        var allowed = candidates;
-        if (sizingMode == VolumeSizingMode.Uniform && uniformRecoveryFiles > 0)
-        {
-            var enoughBlocks = candidates.Where(c => c.RecoveryBlocks >= uniformRecoveryFiles).ToList();
-            if (enoughBlocks.Count > 0)
-            {
-                allowed = enoughBlocks;
-            }
-        }
-
-        if (hasPercent)
-        {
-            var minOvershoot = allowed.Min(c => c.Overshoot);
-            var overshootLimit = Math.Max(MaxAutoRecoveryOvershoot, minOvershoot + 1e-9);
-            allowed = allowed.Where(c => c.Overshoot <= overshootLimit + 1e-9).ToList();
-        }
-
-        var bestEfficiency = allowed.Max(c => c.Efficiency);
-        return allowed
-            .Where(c => c.Efficiency >= bestEfficiency - AutoBlockEfficiencySlack)
-            .OrderBy(c => c.BlockSize)
-            .First()
-            .BlockSize;
-    }
-
-    private readonly record struct AutoBlockCandidate(
-        long BlockSize,
-        double Efficiency,
-        double Overshoot,
-        int RecoveryBlocks);
-
-    private static readonly long[] ManualBlockSizes = [4096, 16384, 65536, 262144, 1048576, 4194304, 16777216];
-
-    private static IEnumerable<long> EnumerateAutoBlockCandidates(long baseline, long maxBlockSize)
-    {
-        var sizes = new SortedSet<long> { baseline, maxBlockSize };
-
-        for (var value = baseline; value < maxBlockSize;)
-        {
-            var next = AlignUp4((long)Math.Round(value * 1.25, MidpointRounding.AwayFromZero));
-            if (next <= value)
-            {
-                next = value + 4;
-            }
-
-            if (next > maxBlockSize)
-            {
-                break;
-            }
-
-            sizes.Add(next);
-            value = next;
-        }
-
-        for (var value = baseline; value <= maxBlockSize;)
-        {
-            sizes.Add(value);
-            if (value > maxBlockSize / 2)
-            {
-                break;
-            }
-
-            value *= 2;
-        }
-
-        foreach (var manual in ManualBlockSizes)
-        {
-            if (manual >= baseline && manual <= maxBlockSize)
-            {
-                sizes.Add(manual);
-            }
-        }
-
-        return sizes;
-    }
-
-    private static int[] BuildVolumeBlocks(
-        long totalSourceBytes,
-        int sourceBlocks,
-        int recoveryBlocks,
-        long blockSize,
-        long maxFileSize,
-        int fileCount,
-        VolumeSizingMode sizingMode,
-        int uniformRecoveryFiles)
-    {
-        return sizingMode switch
-        {
-            VolumeSizingMode.Uniform => GetUniformVolumeBlocks(
-                recoveryBlocks,
-                uniformRecoveryFiles > 0
-                    ? uniformRecoveryFiles
-                    : ResolveAutoRecoveryFileCount(
-                        totalSourceBytes, sourceBlocks, recoveryBlocks, blockSize, fileCount)),
-            VolumeSizingMode.Limited => GetLimitedVolumeBlocks(
-                recoveryBlocks,
-                maxFileSize > 0
-                    ? (int)Math.Min(int.MaxValue, (maxFileSize - 1) / blockSize + 1)
-                    : 1),
-            _ => GetVariableVolumeBlocks(recoveryBlocks)
-        };
-    }
-
-    /// <summary>
     /// Splits recovery blocks into at most four volumes. A volume needs at least
-    /// eight recovery blocks, and splitting may not lower estimated efficiency by
+    /// sixteen recovery blocks, and splitting may not lower estimated efficiency by
     /// more than three percentage points compared with a single volume.
     /// </summary>
     public static int ResolveAutoRecoveryFileCount(

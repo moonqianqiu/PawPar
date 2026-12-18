@@ -1125,14 +1125,7 @@ public partial class MainWindow : Window
         var blockSize = GetSelectedBlockSize();
         if (blockSize == 0)
         {
-            blockSize = CreatePlanResolver.ResolveAutoBlockSize(
-                sizes,
-                totalSize,
-                maxFile,
-                redundancyPercent,
-                fixedRecoveryBlocks,
-                (VolumeSizingMode)sizingIndex,
-                uniformRecoverySelection);
+            blockSize = CreatePlanResolver.ResolveAutoBlockSize(sizes, totalSize, maxFile);
         }
 
         var sourceBlocks = CreatePlanResolver.CountSourceBlocks(sizes, blockSize);
@@ -1192,7 +1185,8 @@ public partial class MainWindow : Window
             recoveryBlocks.ToString("N0"),
             TargetEntry.FormatSize(recoveryBytes),
             volumePart,
-            Loc.T("L.EfficiencyEstimate", efficiency));
+            Loc.T("L.EfficiencyEstimate", efficiency),
+            sourceBlocks > 0 ? recoveryBlocks * 100.0 / sourceBlocks : 0);
     }
 
     private string DialogInitialDirectory(string? preferred = null)
@@ -1362,14 +1356,7 @@ public partial class MainWindow : Window
         var runBlockSize = GetSelectedBlockSize();
         if (runBlockSize == 0)
         {
-            runBlockSize = CreatePlanResolver.ResolveAutoBlockSize(
-                fileSizes,
-                sourceBytes,
-                maxFileSize,
-                percentMode ? redundancy : null,
-                percentMode ? null : recoveryBlockCount,
-                (VolumeSizingMode)sizingIndex,
-                sizingIndex == 1 && !autoRecoveryFiles ? recoveryFiles : 0);
+            runBlockSize = CreatePlanResolver.ResolveAutoBlockSize(fileSizes, sourceBytes, maxFileSize);
         }
 
         var sourceBlocksForRun = CreatePlanResolver.CountSourceBlocks(fileSizes, runBlockSize);
