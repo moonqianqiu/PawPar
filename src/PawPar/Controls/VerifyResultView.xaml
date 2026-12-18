@@ -22,38 +22,38 @@
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                         <TextBlock Text="{DynamicResource L.ResOkFiles}" Style="{StaticResource HintTextStyle}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <TextBlock x:Name="OkCountText" Text="0" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{DynamicResource SuccessBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                         <TextBlock Text="{DynamicResource L.ResDamagedFiles}" Style="{StaticResource HintTextStyle}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <TextBlock x:Name="DamagedCountText" Text="0" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{DynamicResource WarningBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
                         <TextBlock Text="{DynamicResource L.ResMissingFiles}" Style="{StaticResource HintTextStyle}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <TextBlock x:Name="MissingCountText" Text="0" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{DynamicResource DangerBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0"
                                 ToolTip="{DynamicResource L.TipResAvailableBlocks}">
                         <TextBlock Text="{DynamicResource L.ResAvailableBlocks}" Style="{StaticResource HintTextStyle}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <TextBlock x:Name="BlocksAvailableText" Text="0 / 0" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center"
                                 ToolTip="{DynamicResource L.TipResRecoveryBlocks}">
                         <TextBlock Text="{DynamicResource L.ResRecoveryBlocks}" Style="{StaticResource HintTextStyle}"
-                                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                         <TextBlock x:Name="RecoveryBlocksText" Text="—" FontSize="17" FontWeight="SemiBold"
                                    Foreground="{DynamicResource AccentBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         <TextBlock x:Name="RecoveryUsedText" Text="" FontSize="11" Margin="6,0,0,0"
                                    VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Visibility="Collapsed"/>
+                                   TextWrapping="NoWrap" Visibility="Collapsed"/>
                     </StackPanel>
                 </Grid>
 
@@ -65,7 +65,7 @@
                     <ProgressBar x:Name="BlocksProgress" Grid.Column="0" Height="6" Minimum="0" Maximum="100" Value="0"
                                  VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
                     <TextBlock x:Name="BlockSummaryText" Grid.Column="1" Text="" FontSize="11" Margin="10,0,0,0"
-                               MaxWidth="260" TextTrimming="CharacterEllipsis"
+                               MaxWidth="260" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
                                VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
                 </Grid>
             </StackPanel>

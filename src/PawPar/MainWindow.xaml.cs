@@ -757,10 +757,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        SetOutputPathText(suggested, edited: false);
+    }
+
+    private void SetOutputPathText(string text, bool edited)
+    {
         _settingOutputPath = true;
-        OutputPathBox.Text = suggested;
+        OutputPathBox.Text = text;
         _settingOutputPath = false;
-        _outputPathEdited = false;
+        _outputPathEdited = edited;
     }
 
     private void UpdateEmptyState()
@@ -838,10 +843,7 @@ public partial class MainWindow : Window
 
         if (_entries.Count == 0)
         {
-            _settingOutputPath = true;
-            OutputPathBox.Text = "";
-            _settingOutputPath = false;
-            _outputPathEdited = false;
+            SetOutputPathText("", edited: false);
         }
         else if (!_outputPathEdited)
         {
@@ -851,13 +853,12 @@ public partial class MainWindow : Window
         RefreshCreateSummary();
     }
 
-    private void ClearButton_Click(object sender, RoutedEventArgs e)
+    private void ClearButton_Click(object sender, RoutedEventArgs e) => ClearCreateInputs();
+
+    private void ClearCreateInputs()
     {
         _entries.Clear();
-        _settingOutputPath = true;
-        OutputPathBox.Text = "";
-        _settingOutputPath = false;
-        _outputPathEdited = false;
+        SetOutputPathText("", edited: false);
         RefreshCreateSummary();
     }
 
@@ -896,8 +897,7 @@ public partial class MainWindow : Window
 
         if (dialog.ShowDialog(this) == true)
         {
-            OutputPathBox.Text = dialog.FileName;
-            _outputPathEdited = true;
+            SetOutputPathText(dialog.FileName, edited: true);
         }
     }
 
@@ -1366,7 +1366,6 @@ public partial class MainWindow : Window
         }
 
         HideBanner(CreateBanner);
-        VerifyCreatedButton.Visibility = Visibility.Collapsed;
 
         if (!EnsureBackend(CreateBanner, CreateBannerText))
         {
@@ -1684,6 +1683,8 @@ public partial class MainWindow : Window
             Title = Path.GetFileName(outputFull),
             SourceBytes = sourceBytes
         };
+
+        ClearCreateInputs();
 
         if (runNow)
         {
@@ -2399,27 +2400,6 @@ public partial class MainWindow : Window
         }
     }
 
-    private void VerifyCreatedButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (IsBusy || string.IsNullOrEmpty(_lastPar2Path) || !File.Exists(_lastPar2Path))
-        {
-            return;
-        }
-
-        var par2 = _lastPar2Path;
-        var verify = CreateVerifyTask(par2, Path.GetFileName(par2));
-        if (verify is null)
-        {
-            return;
-        }
-
-        InsertPendingTaskFirst(verify);
-        QueueNav.IsChecked = true;
-        UpdateQueueControls();
-        UpdateQueueNavText();
-        _ = RunTasksAsync([verify]);
-    }
-
     // ---------- Task execution ----------
 
     private async Task<TaskRunOutcome> ExecuteTaskAsync(QueueTask task)
@@ -2437,7 +2417,6 @@ public partial class MainWindow : Window
         SetRunning(true);
         HideAllBanners();
         HideDragOverlay();
-        VerifyCreatedButton.Visibility = Visibility.Collapsed;
         QueueResultView.Clear();
         UpdateQueueSelectionHint(0);
 
@@ -2565,7 +2544,6 @@ public partial class MainWindow : Window
         VerifyNav.IsEnabled = !running;
         QueueNav.IsEnabled = !running;
         SettingsNav.IsEnabled = !running;
-        VerifyCreatedButton.IsEnabled = !running;
         QueueRepairNowButton.IsEnabled = !running;
 
         CancelButton.Visibility = running ? Visibility.Visible : Visibility.Collapsed;
@@ -2700,7 +2678,7 @@ public partial class MainWindow : Window
 
                     task.SetState(QueueTaskState.Success, "L.QStatusCreated");
                     task.SetDetailText(detail);
-                    VerifyCreatedButton.Visibility = Visibility.Visible;
+                    followUp = TryCreateVerifyTask(task);
                 }
                 else
                 {

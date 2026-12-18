@@ -445,8 +445,6 @@
                     <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                         <Button x:Name="OpenOutputFolderButton" Content="{DynamicResource L.OpenOutput}" Style="{StaticResource SecondaryButtonStyle}"
                                 Margin="0,0,10,0" IsEnabled="False" Click="OpenOutputFolderButton_Click"/>
-                        <Button x:Name="VerifyCreatedButton" Content="{DynamicResource L.VerifyCreated}" Style="{StaticResource SecondaryButtonStyle}"
-                                Margin="0,0,10,0" Visibility="Collapsed" Click="VerifyCreatedButton_Click"/>
                         <Button x:Name="CreateQueueButton" Content="{DynamicResource L.CreateStart}" Style="{StaticResource SecondaryButtonStyle}"
                                 MinWidth="120" Click="CreateQueueButton_Click"/>
                         <Button x:Name="CreateRunButton" Content="{DynamicResource L.RunNow}" Style="{StaticResource PrimaryButtonStyle}"

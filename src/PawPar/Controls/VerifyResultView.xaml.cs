@@ -81,7 +81,7 @@ public partial class VerifyResultView : UserControl
         // queue list above keeps its height. An empty report keeps room for the hint text.
         FilesListView.MaxHeight = report.Files.Count == 0
             ? FileRowHeight * 2
-            : Math.Clamp(report.Files.Count, 1, MaxVisibleFileRows) * FileRowHeight;
+            : Math.Min(report.Files.Count, MaxVisibleFileRows) * FileRowHeight;
         EmptyFilesText.Visibility = report.Files.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Visibility = Visibility.Visible;
     }

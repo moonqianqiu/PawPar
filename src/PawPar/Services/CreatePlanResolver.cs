@@ -2,13 +2,6 @@ using System.Text;
 
 namespace PawPar.Services;
 
-public enum VolumeSizingMode
-{
-    Variable = 0,
-    Uniform = 1,
-    Limited = 2
-}
-
 public enum LimitedVolumePlanError
 {
     None = 0,

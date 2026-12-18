@@ -81,7 +81,7 @@ $dir = Join-Path ([System.IO.Path]::GetTempPath()) 'pawpar_e2e'
 if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
 New-Item -ItemType Directory -Path $dir | Out-Null
 $data = Join-Path $dir 'data.bin'
-$par2 = Join-Path $dir 'data.par2'
+$par2 = Join-Path $dir 'data.bin.par2'
 $bytes = New-Object byte[] (4MB)
 (New-Object System.Random 7).NextBytes($bytes)
 [System.IO.File]::WriteAllBytes($data, $bytes)
@@ -89,7 +89,7 @@ $origHash = (Get-FileHash -LiteralPath $data -Algorithm SHA256).Hash
 # Unrelated file matching the "data.vol*.par2" wildcard must not inflate the efficiency calculation.
 $volcanoBytes = New-Object byte[] (1MB)
 (New-Object System.Random 5).NextBytes($volcanoBytes)
-[System.IO.File]::WriteAllBytes((Join-Path $dir 'data.volcano.par2'), $volcanoBytes)
+[System.IO.File]::WriteAllBytes((Join-Path $dir 'data.bin.volcano.par2'), $volcanoBytes)
 
 $script:p = $null
 $script:root = $null
@@ -218,14 +218,16 @@ function Has-Text([string]$pattern) {
 function Same-Hash { return ((Get-FileHash -LiteralPath $data -Algorithm SHA256).Hash -eq $origHash) }
 function Read-Settings { return Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json }
 function Select-QueueRows([string]$pattern, [int]$skip = 0) {
-    $matched = @((Get-QueueItems) | Where-Object { $_.Text -match $pattern } | Select-Object -Skip $skip)
-    $qlv = Find-Id 'QueueListView'
-    $selection = $qlv.GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
+    $selection = (Find-Id 'QueueListView').GetCurrentPattern([System.Windows.Automation.SelectionPattern]::Pattern)
     $selected = 0
-    for ($attempt = 0; $attempt -lt 4; $attempt++) {
+    for ($attempt = 0; $attempt -lt 6; $attempt++) {
+        $matched = @((Get-QueueItems) | Where-Object { $_.Text -match $pattern } | Select-Object -Skip $skip)
         foreach ($m in $matched) {
             $item = $m.Element.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern)
-            if (-not $item.Current.IsSelected) { $item.AddToSelection() }
+            if (-not $item.Current.IsSelected) {
+                $item.AddToSelection()
+                Start-Sleep -Milliseconds 150
+            }
         }
         Start-Sleep -Milliseconds 300
         $selected = @($selection.Current.GetSelection()).Count
@@ -269,16 +271,18 @@ try {
     Assert-True ($sizingSel.Count -eq 1 -and $sizingSel[0].Current.Name -like '*统一*') 'default volume sizing is uniform' "got=$($sizingSel[0].Current.Name)"
     Assert-True ((Find-Id 'RecoveryFilesCombo').Current.IsEnabled) 'recovery file count is selectable by default'
     Invoke-El (Find-Id 'CreateRunButton')
-    $r = Wait-Until { (Test-Path -LiteralPath $par2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
-    Assert-True ($r -eq 'ok') 'create run-now completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
-    Assert-True (Test-Path -LiteralPath $par2) 'data.par2 generated'
+    $r = Wait-Until { (Test-Path -LiteralPath $par2) -and ((Count-Rows '已完成.*创建') -ge 1) -and ((Count-Rows '完好.*校验.*data\.bin\.par2') -eq 1) } 30
+    Assert-True ($r -eq 'ok') 'create run-now completes and auto-verifies' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Assert-True (Test-Path -LiteralPath $par2) 'data.bin.par2 generated'
     Assert-True ((Count-Rows '已完成.*创建') -eq 1) 'create row shows done'
+    Assert-True ((Count-Rows '完好.*校验.*data\.bin\.par2') -eq 1) 'create success appends and runs a verify task'
     $createRow = [string]((Get-QueueRows) | Where-Object { $_ -match '已完成.*创建' } | Select-Object -First 1)
     $eff = 0.0
     if ($createRow -match '实际效率\s+([\d.]+)%') { $eff = [double]$Matches[1] }
     Assert-True ($eff -ge 80) 'efficiency ignores unrelated vol-like par2 files' "row=$createRow"
 
     Write-Host 'P2: auto-repair + auto re-verify'
+    $okBeforeP2 = Count-Rows '完好.*校验'
     Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 500
     Set-Check 'VerifyAutoRepairCheck' $true
     Set-Check 'VerifyAfterRepairCheck' $true
@@ -294,7 +298,7 @@ try {
     Start-Sleep -Milliseconds 400
     Assert-True ((Count-Rows '可修复.*校验') -eq 1) 'verify row marked repairable'
     Assert-True ((Count-Rows '已修复.*修复') -eq 1) 'auto repair row created'
-    Assert-True ((Count-Rows '完好.*校验') -eq 1) 'follow-up verify row shows all ok'
+    Assert-True ((Count-Rows '完好.*校验') -eq ($okBeforeP2 + 1)) 'follow-up verify row shows all ok'
 
     Write-Host 'P3: batch repair of multiple repairable items'
     $repairableBefore = Count-Rows '可修复.*校验'
@@ -320,11 +324,12 @@ try {
     $repairBtn = Find-Id 'QueueRepairNowButton'
     Assert-True ($repairBtn.Current.IsEnabled) 'Repair selected enabled for multi-selection'
     $repairBefore = Count-Rows '已修复.*修复'
+    $okBeforeP3 = Count-Rows '完好.*校验'
     Invoke-El $repairBtn
     $r = Wait-Until { (Count-Rows '已修复.*修复') -ge ($repairBefore + 2) } 30
     Assert-True ($r -eq 'ok') 'two repair tasks complete' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     Assert-True (Same-Hash) 'file restored after batch repair'
-    Assert-True ((Count-Rows '完好.*校验') -eq 1) 're-verify did not run when option is off'
+    Assert-True ((Count-Rows '完好.*校验') -eq $okBeforeP3) 're-verify did not run when option is off'
 
     Write-Host 'P4: multi-select removal of waiting tasks'
     Select-El (Find-Id 'QueueNav'); Start-Sleep -Milliseconds 400
@@ -333,9 +338,12 @@ try {
     Assert-True ($r -eq 'ok') 'clear finished empties the queue' "wait=$r"
     Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 400
     for ($i = 1; $i -le 2; $i++) {
+        Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 400
         Add-Par2ViaDialog $par2
         Invoke-El (Find-Id 'VerifyQueueButton')
-        Start-Sleep -Milliseconds 500
+        Select-El (Find-Id 'QueueNav'); Start-Sleep -Milliseconds 400
+        $r = Wait-Until { (Count-Rows '等待中.*校验') -eq $i } 10
+        Assert-True ($r -eq 'ok') "queued verify #$i appears" "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     }
     Select-El (Find-Id 'QueueNav'); Start-Sleep -Milliseconds 500
     $r = Wait-Until { (Count-Rows '等待中.*校验') -eq 2 } 10
@@ -400,7 +408,7 @@ try {
     Write-Host 'P7: variable recovery volume layout when selected'
     $vdata = Join-Path $dir 'vdata.bin'
     [System.IO.File]::WriteAllBytes($vdata, $bytes)
-    $vpar2 = Join-Path $dir 'vdata.par2'
+    $vpar2 = Join-Path $dir 'vdata.bin.par2'
     $script:p = Start-Process -FilePath $Exe -ArgumentList @('"' + $vdata + '"') -PassThru
     for ($i = 0; $i -lt 40; $i++) {
         Start-Sleep -Milliseconds 250
@@ -413,20 +421,25 @@ try {
     Select-ComboItem 'SizingCombo' '可变'
     Select-ComboItem 'BlockSizeCombo' '64 KB'
     Invoke-El (Find-Id 'CreateRunButton')
-    $r = Wait-Until { (Test-Path -LiteralPath $vpar2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
-    Assert-True ($r -eq 'ok') 'variable-mode create run-now completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
-    $vols = @(Get-ChildItem -LiteralPath $dir -Filter 'vdata.vol*.par2' | Sort-Object Name | ForEach-Object { $_.Name })
+    $r = Wait-Until { (Test-Path -LiteralPath $vpar2) -and ((Count-Rows '已完成.*创建') -ge 1) -and ((Count-Rows '完好.*校验.*vdata\.bin\.par2') -eq 1) } 30
+    Assert-True ($r -eq 'ok') 'variable-mode create run-now completes and auto-verifies' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    $vols = @(Get-ChildItem -LiteralPath $dir -Filter 'vdata.bin.vol*.par2' | Sort-Object Name | ForEach-Object { $_.Name })
     Assert-True ($vols.Count -eq 3) 'variable mode creates 3 recovery volumes for 6 blocks' "got=$($vols -join ',')"
-    Assert-True ($vols -contains 'vdata.vol0+1.par2' -and $vols -contains 'vdata.vol3+3.par2') 'variable volume sizes follow 1,2,3 layout' "got=$($vols -join ',')"
+    Assert-True ($vols -contains 'vdata.bin.vol0+1.par2' -and $vols -contains 'vdata.bin.vol3+3.par2') 'variable volume sizes follow 1,2,3 layout' "got=$($vols -join ',')"
 
     Write-Host 'P8: existing output path is rejected before running'
     Select-El (Find-Id 'CreateNav'); Start-Sleep -Milliseconds 400
+    Assert-True (Has-Text '尚未添加文件') 'create source entries are cleared after submission'
+    $outValue = (Find-Id 'OutputPathBox').GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+    Assert-True ($outValue -eq '') 'create output path is cleared after submission' "got=$outValue"
+    Stop-App
+    Start-App @('"' + $vdata + '"')
     Invoke-El (Find-Id 'CreateRunButton')
     $r = Wait-Until { Has-Text '输出文件已存在' } 8
     Assert-True ($r -eq 'ok') 'existing output shows warning banner' "wait=$r texts=$((Texts-Of $script:root) -join ' | ')"
     Start-Sleep -Milliseconds 500
     Select-El (Find-Id 'QueueNav'); Start-Sleep -Milliseconds 400
-    Assert-True ((Count-Rows '已完成.*创建') -eq 1) 'rejected create does not add a queue row'
+    Assert-True ((Get-QueueItems).Count -eq 0) 'rejected create does not add a queue row'
     Assert-True ((Count-Rows '等待中.*创建') -eq 0) 'rejected create does not leave a waiting row'
     Stop-App
 
@@ -437,6 +450,7 @@ try {
     [System.IO.File]::WriteAllBytes($qdata, $qbytes)
     Start-App @('"' + $qdata + '"')
     Invoke-El (Find-Id 'CreateQueueButton')
+    Assert-True (Has-Text '尚未添加文件') 'queued create clears source entries after submission'
     Select-El (Find-Id 'QueueNav')
     $r = Wait-Until { (Count-Rows '等待中.*创建') -eq 1 } 10
     Assert-True ($r -eq 'ok') 'queued create task waits before start' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
@@ -445,7 +459,7 @@ try {
     $r = Wait-Until { (Count-Rows '失败.*创建') -ge 1 } 15
     Assert-True ($r -eq 'ok') 'create task fails when source is missing' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     Assert-True ((Count-Rows '源文件不存在或已变为空文件') -ge 1) 'missing source detail is shown'
-    Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'qdata.par2'))) 'no par2 output produced for missing source'
+    Assert-True (-not (Test-Path -LiteralPath (Join-Path $dir 'qdata.bin.par2'))) 'no par2 output produced for missing source'
     Stop-App
 
     Write-Host 'P10: recovery volume cleanup waits for auto re-verify'
@@ -454,7 +468,7 @@ try {
     (New-Object System.Random 13).NextBytes($cbytes)
     [System.IO.File]::WriteAllBytes($cdata, $cbytes)
     $corigHash = (Get-FileHash -LiteralPath $cdata -Algorithm SHA256).Hash
-    $cpar2 = Join-Path $dir 'cdata.par2'
+    $cpar2 = Join-Path $dir 'cdata.bin.par2'
     Start-App @('"' + $cdata + '"')
     Select-El (Find-Id 'SettingsNav'); Start-Sleep -Milliseconds 400
     Set-Check 'CleanupVolumesCheck' $true
@@ -464,44 +478,41 @@ try {
     Set-Check 'VerifyAfterRepairCheck' $true
     Select-El (Find-Id 'CreateNav'); Start-Sleep -Milliseconds 400
     Invoke-El (Find-Id 'CreateRunButton')
-    $r = Wait-Until { (Test-Path -LiteralPath $cpar2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
-    Assert-True ($r -eq 'ok') 'cleanup fixture created' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
-    $cvols = @(Get-ChildItem -LiteralPath $dir -Filter 'cdata.vol*.par2')
+    $r = Wait-Until { (Test-Path -LiteralPath $cpar2) -and ((Count-Rows '已完成.*创建') -ge 1) -and ((Count-Rows '完好.*校验.*cdata\.bin\.par2') -ge 1) } 30
+    Assert-True ($r -eq 'ok') 'cleanup fixture created and auto-verified' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    $cvols = @(Get-ChildItem -LiteralPath $dir -Filter 'cdata.bin.vol*.par2')
     Assert-True ($cvols.Count -ge 1) 'cleanup fixture has recovery volumes'
     Corrupt-File $cdata
     Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 400
     Add-Par2ViaDialog $cpar2
     Invoke-El (Find-Id 'VerifyRunButton')
-    $r = Wait-Until { (-not (Test-Path -LiteralPath $cpar2)) -and ((Count-Rows '完好.*校验') -ge 1) -and ((Count-Rows '已修复.*修复') -ge 1) -and ((Get-FileHash -LiteralPath $cdata -Algorithm SHA256).Hash -eq $corigHash) } 35
+    $r = Wait-Until { (-not (Test-Path -LiteralPath $cpar2)) -and ((Count-Rows '完好.*校验') -ge 2) -and ((Count-Rows '已修复.*修复') -ge 1) -and ((Get-FileHash -LiteralPath $cdata -Algorithm SHA256).Hash -eq $corigHash) } 35
     Assert-True ($r -eq 'ok') 'repair -> re-verify -> deferred volume cleanup completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     Assert-True ((Get-FileHash -LiteralPath $cdata -Algorithm SHA256).Hash -eq $corigHash) 'cleanup fixture restored'
     Assert-True (-not (Test-Path -LiteralPath $cpar2)) 'main par2 removed after re-verify'
-    Assert-True (@(Get-ChildItem -LiteralPath $dir -Filter 'cdata.vol*.par2').Count -eq 0) 'recovery volumes removed after re-verify'
+    Assert-True (@(Get-ChildItem -LiteralPath $dir -Filter 'cdata.bin.vol*.par2').Count -eq 0) 'recovery volumes removed after re-verify'
     Assert-True ((Count-Rows '恢复卷将在复验后清理') -ge 1) 'repair row notes deferred cleanup'
     Stop-App
 
-    Write-Host 'P11: @-prefixed target verify and VerifyCreated isolation'
+    Write-Host 'P11: @-prefixed target create auto-verify isolation'
     $at = Join-Path $dir '@at.bin'
     $atBytes = New-Object byte[] 65536
     (New-Object System.Random 17).NextBytes($atBytes)
     [System.IO.File]::WriteAllBytes($at, $atBytes)
-    $atPar2 = Join-Path $dir '@at.par2'
+    $atPar2 = Join-Path $dir '@at.bin.par2'
     Start-App @('"' + $at + '"')
-    Invoke-El (Find-Id 'CreateRunButton')
-    $r = Wait-Until { (Test-Path -LiteralPath $atPar2) -and ((Count-Rows '已完成.*创建') -ge 1) } 25
-    Assert-True ($r -eq 'ok') '@-prefixed source create completes' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     Select-El (Find-Id 'VerifyNav'); Start-Sleep -Milliseconds 400
     Add-Par2ViaDialog $par2
     Invoke-El (Find-Id 'VerifyQueueButton'); Start-Sleep -Milliseconds 500
     Select-El (Find-Id 'QueueNav'); Start-Sleep -Milliseconds 400
-    $r = Wait-Until { (Count-Rows '等待中.*校验') -eq 1 } 10
-    Assert-True ($r -eq 'ok') 'unrelated verify task waits before VerifyCreated' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    $r = Wait-Until { (Count-Rows '等待中.*校验.*data\.bin\.par2') -eq 1 } 10
+    Assert-True ($r -eq 'ok') 'unrelated verify task waits before create' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
     Select-El (Find-Id 'CreateNav'); Start-Sleep -Milliseconds 400
-    Invoke-El (Find-Id 'VerifyCreatedButton')
-    $r = Wait-Until { ((Count-Rows '完好.*校验') -ge 1) -and ((Count-Rows '等待中.*校验') -eq 1) } 20
-    Assert-True ($r -eq 'ok') 'VerifyCreated verifies @-prefixed set without starting other pending tasks' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
-    Assert-True ((Count-Rows '完好.*校验.*@at\.par2') -eq 1) '@-prefixed target verify succeeds' "rows=$((Get-QueueRows) -join ' ;; ')"
-    Assert-True ((Count-Rows '等待中.*校验.*data\.par2') -eq 1) 'unrelated pending verify task stays waiting'
+    Invoke-El (Find-Id 'CreateRunButton')
+    $r = Wait-Until { ((Count-Rows '完好.*校验.*@at\.bin\.par2') -eq 1) -and ((Count-Rows '等待中.*校验.*data\.bin\.par2') -eq 1) } 25
+    Assert-True ($r -eq 'ok') 'create auto-verify verifies @-prefixed set without starting other pending tasks' "wait=$r rows=$((Get-QueueRows) -join ' ;; ')"
+    Assert-True ((Count-Rows '完好.*校验.*@at\.bin\.par2') -eq 1) '@-prefixed auto-verify succeeds' "rows=$((Get-QueueRows) -join ' ;; ')"
+    Assert-True ((Count-Rows '等待中.*校验.*data\.bin\.par2') -eq 1) 'unrelated pending verify task stays waiting'
     Stop-App
 
     Write-Host 'P12: stale recovery volume blocks new create'
@@ -509,8 +520,8 @@ try {
     $sbytes = New-Object byte[] 65536
     (New-Object System.Random 19).NextBytes($sbytes)
     [System.IO.File]::WriteAllBytes($sdata, $sbytes)
-    $spar2 = Join-Path $dir 'sdata.par2'
-    [System.IO.File]::WriteAllText((Join-Path $dir 'sdata.vol0+1.par2'), 'stale')
+    $spar2 = Join-Path $dir 'sdata.bin.par2'
+    [System.IO.File]::WriteAllText((Join-Path $dir 'sdata.bin.vol0+1.par2'), 'stale')
     Start-App @('"' + $sdata + '"')
     Invoke-El (Find-Id 'CreateRunButton')
     $r = Wait-Until { Has-Text '输出文件已存在' } 8

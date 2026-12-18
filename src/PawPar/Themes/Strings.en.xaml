@@ -59,7 +59,6 @@
     <sys:String x:Key="L.BaseDir">Base directory (optional)</sys:String>
     <sys:String x:Key="L.TipBaseDir">Leave blank to use the common root of source files (par2 -B)</sys:String>
     <sys:String x:Key="L.OpenOutput">Open output folder</sys:String>
-    <sys:String x:Key="L.VerifyCreated">Verify created set</sys:String>
     <sys:String x:Key="L.CreateStart">Add to queue</sys:String>
     <sys:String x:Key="L.EstimateEmpty">Add files to see source block, recovery block, and size estimates.</sys:String>
     <sys:String x:Key="L.EstimateNoUsableSource">Estimate: no usable non-empty source files (par2 ignores 0-byte files).</sys:String>

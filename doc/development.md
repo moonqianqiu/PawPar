@@ -55,7 +55,7 @@ dotnet format PawPar.slnx --verify-no-changes --no-restore
 
 单元测试位于 `tests/PawPar.Tests`（xUnit），覆盖 par2 输出解析、块大小 / 恢复块换算 / 分卷布局自动规划、源文件收集、创建前预检与修复后清理逻辑；CI 在构建后会执行该测试。
 
-端到端 UI 自动化测试位于 `tests/e2e/pawpar_e2e.ps1`，会驱动真实的 `PawPar.exe` 验证创建（含可变分卷、实际效率忽略同名相似文件与输出路径 / 同名旧分卷冲突校验）、自动修复、修复后复验及恢复卷延迟清理（复验未通过时保留恢复卷）、缺失源文件预检、`@` 开头文件名校验、「校验刚创建的恢复卷」不干扰其他等待任务、队列多选与退出确认等流程（使用临时目录，并自动备份 / 还原 exe 旁的 `settings.json`）。先构建 `win-x64` Release，再用 Windows PowerShell 5.1 运行：
+端到端 UI 自动化测试位于 `tests/e2e/pawpar_e2e.ps1`，会驱动真实的 `PawPar.exe` 验证创建（含可变分卷、实际效率忽略同名相似文件与输出路径 / 同名旧分卷冲突校验）、自动修复、修复后复验及恢复卷延迟清理（复验未通过时保留恢复卷）、缺失源文件预检、`@` 开头文件名创建后的自动校验且不干扰其他等待任务、提交创建后清空输入、队列多选与退出确认等流程（使用临时目录，并自动备份 / 还原 exe 旁的 `settings.json`）。先构建 `win-x64` Release，再用 Windows PowerShell 5.1 运行：
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests\e2e\pawpar_e2e.ps1
