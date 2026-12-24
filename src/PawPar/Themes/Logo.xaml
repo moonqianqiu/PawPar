@@ -1,0 +1,52 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+        Sidebar bare logo (38x38): same pixel grid and 90%-seated lower-right mint block as
+        assets/icon/PawPar.svg and Assets/PawPar.ico, optically tuned for 38px display
+        (pitch 84, tile 60, corner radius 20, gap 24, mint block 150 with radius 36).
+        Colors are supplied by Palette.Light.xaml / Palette.Dark.xaml.
+    -->
+    <!-- 1024x1024 transparent frame keeps the DrawingImage padding identical to the design canvas. -->
+    <RectangleGeometry x:Key="SidebarLogoFrameGeometry" Rect="0,0,1024,1024"/>
+    <GeometryGroup x:Key="SidebarLogoPawGeometry" FillRule="Nonzero">
+        <RectangleGeometry Rect="314,146,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="398,146,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="566,146,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="650,146,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="314,230,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="398,230,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="566,230,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="650,230,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="314,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="398,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="566,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="650,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="62,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="146,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="818,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="902,314,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="62,398,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="146,398,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="818,398,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="902,398,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="62,482,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="146,482,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="818,482,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="902,482,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="398,566,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="482,566,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="566,566,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="314,650,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="314,734,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="398,650,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="398,734,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="482,650,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="482,734,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="566,650,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="650,650,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="398,818,60,60" RadiusX="20" RadiusY="20"/>
+        <RectangleGeometry Rect="482,818,60,60" RadiusX="20" RadiusY="20"/>
+    </GeometryGroup>
+    <RectangleGeometry x:Key="SidebarLogoMintGeometry" Rect="566,734,150,150" RadiusX="36" RadiusY="36"/>
+</ResourceDictionary>
